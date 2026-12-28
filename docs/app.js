@@ -198,7 +198,6 @@ function renderBanner() {
   }
   els.threatBanner.innerHTML = `
     <div class="threat-banner-left">
-      <span class="threat-state">STATE ${threat === "nominal" ? "A" : threat === "elevated" ? "B" : "C"}</span>
       <span class="sync-dot" style="background:${accentForThreat(threat)}"></span>
       <span class="threat-brand">NEO SENTINEL</span>
       ${badge(threat, true)}
@@ -272,18 +271,24 @@ function rulerMarkup(obj, compact) {
   const headerRight = inside
     ? `INSIDE LUNAR ORBIT · ${(obj.missLd * 100).toFixed(1)}%`
     : `BEYOND LUNAR ORBIT · ${fmt(obj.missLd, 1)} LD`;
+  const labelAlign = pct >= 78 ? "align-end" : pct <= 22 ? "align-start" : "align-center";
+  const labelPos = labelAlign === "align-end"
+    ? "left:auto;right:0;transform:none;"
+    : labelAlign === "align-start"
+      ? "left:0;transform:none;"
+      : `left:${pct}%;transform:translateX(-50%);`;
   return `
     <div class="ruler-card">
       <div class="card-head">
         <span class="card-kicker">${compact ? "EARTH – MOON PROXIMITY RULER" : "EARTH–MOON PROXIMITY RULER"}</span>
         <span class="mono ${inside ? "critical-text" : "accent-text"}" style="font-size:10px;font-weight:500">${headerRight}</span>
       </div>
-      <div class="ruler-track" style="margin-top:10px">
+      <div class="ruler-track">
         <div class="ruler-fill" style="width:${pct}%;background:${accentForThreat(obj.threat)};opacity:.85"></div>
         <span class="ruler-dot earth-dot"></span>
         <span class="moon-dot" style="left:${moonPct}%"></span>
         <span class="obj-dot" style="left:${pct}%;background:${accentForThreat(obj.threat)}"></span>
-        <span class="ruler-obj-label" style="left:${pct}%;color:${threatColor(obj)}">${threatSymbol(obj.threat)} ${fmt(obj.missLd, 2)} LD</span>
+        <span class="ruler-obj-label ${labelAlign}" style="${labelPos}color:${threatColor(obj)}">${threatSymbol(obj.threat)} ${fmt(obj.missLd, 2)} LD</span>
       </div>
       <div class="ruler-foot">
         <span class="accent-text">${compact ? "0 LD · Earth" : "EARTH · 0 LD"}</span>
@@ -412,7 +417,7 @@ function renderRadarPanel() {
   const minLd = objs.length ? Math.min(...objs.map((o) => o.missLd)) : 0;
   const maxLd = objs.length ? Math.max(...objs.map((o) => o.missLd)) : 0;
   els.radarFooterLeft.textContent = objs.length
-    ? `${objs.length} objects plotted · Range ${fmt(minLd, 2)} – ${fmt(maxLd, 2)} LD (unclamped logarithmic projection)`
+    ? `${objs.length} plotted · ${fmt(minLd, 2)}–${fmt(maxLd, 2)} LD · unclamped log₁₀ scale`
     : "No objects plotted for this epoch";
   els.zoomResetPct.textContent = `${Math.round(state.zoom * 100)}%`;
   bindRadarNodes();

@@ -295,12 +295,6 @@
   .threat-banner.elevated { border-color: #FBBF243D; box-shadow: inset 0 1px 0 #FBBF24; }
   .threat-banner.critical { background: var(--critical-surface); border-color: #F8717166; box-shadow: inset 0 2px 0 #F87171; }
   .threat-banner-left, .threat-banner-right { display: flex; align-items: center; gap: 10px; min-width: 0; }
-  .threat-state {
-    font-family: var(--font-mono);
-    font-size: 10px;
-    letter-spacing: 0.8px;
-    color: var(--text-muted);
-  }
   .threat-brand {
     font-family: var(--font-mono);
     font-size: 12px;
@@ -460,6 +454,10 @@
     border-radius: 3px;
     background: var(--bg-surface-3);
   }
+  .ruler-track {
+    margin-top: 22px;
+    overflow: visible;
+  }
   .ruler-fill, .diam-fill {
     position: absolute;
     left: 0;
@@ -478,13 +476,17 @@
   .obj-dot { width: 14px; height: 14px; border: 1.5px solid var(--text-primary); }
   .ruler-obj-label {
     position: absolute;
-    top: -16px;
+    top: -20px;
     transform: translateX(-50%);
     font-family: var(--font-mono);
     font-size: 10px;
     font-weight: 700;
+    line-height: 12px;
     white-space: nowrap;
+    pointer-events: none;
   }
+  .ruler-obj-label.align-end { transform: none; }
+  .ruler-obj-label.align-start { transform: none; }
   .ruler-foot { display: flex; justify-content: space-between; gap: 8px; font-family: var(--font-mono); font-size: 10px; }
   .ruler-foot span { white-space: nowrap; }
   .scale-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -877,11 +879,12 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    flex-wrap: wrap;
+    gap: 8px 12px;
     font-size: 11px;
     color: var(--text-secondary);
   }
-  .radar-footer span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .radar-footer span { white-space: nowrap; }
   .radar-hud-tooltip {
     position: absolute;
     z-index: 6;
