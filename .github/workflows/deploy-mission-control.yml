@@ -1,0 +1,60 @@
+name: Deploy Mission Control Dashboard
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "data/**"
+      - "assets/**"
+      - ".github/workflows/deploy-mission-control.yml"
+  workflow_run:
+    workflows: ["Daily Orbit Scan"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    name: Publish Mission Control to GitHub Pages
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && 'main' || github.sha }}
+
+      - name: Assemble unified static artifact
+        run: |
+          set -euo pipefail
+          rm -rf _site
+          mkdir -p _site
+          cp -r docs/* _site/
+          if [ -d data ]; then cp -r data _site/data; fi
+          if [ -d assets ]; then cp -r assets _site/assets; fi
+          touch _site/.nojekyll
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

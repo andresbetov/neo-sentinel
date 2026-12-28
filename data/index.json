@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0",
+  "updated_at_utc": "2026-12-28T15:30:27Z",
+  "latest_date": "2026-12-28",
+  "total_days": 1,
+  "days": [
+    {
+      "date": "2026-12-28",
+      "path": "data/daily/2026/2026-12-28.json",
+      "total_count": 7,
+      "pha_count": 0,
+      "sentry_count": 0,
+      "threat_level": "NOMINAL",
+      "closest_ld": 51.0413,
+      "largest_m": 1306.29,
+      "fastest_km_s": 41.5105
+    }
+  ]
+}

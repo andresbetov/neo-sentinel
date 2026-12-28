@@ -1,0 +1,159 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580" role="img" aria-label="NEO Sentinel Orbital Proximity Radar for 2026-12-28">
+  <defs>
+    <radialGradient id="spaceBg" cx="31%" cy="52%" r="72%">
+      <stop offset="0%" stop-color="#0d1b2e"/>
+      <stop offset="55%" stop-color="#070e1c"/>
+      <stop offset="100%" stop-color="#04070f"/>
+    </radialGradient>
+    <radialGradient id="earthGrad" cx="35%" cy="35%" r="70%">
+      <stop offset="0%" stop-color="#7dd3fc"/>
+      <stop offset="50%" stop-color="#0284c7"/>
+      <stop offset="100%" stop-color="#082f49"/>
+    </radialGradient>
+    <radialGradient id="earthGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="phaGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#f43f5e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="panelGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#090f1d" stop-opacity="0.96"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Deep-space backdrop -->
+  <rect width="960" height="580" rx="14" fill="url(#spaceBg)" stroke="#1e293b" stroke-width="1.5"/>
+
+  <!-- Header bar -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">
+    <text x="28" y="34" fill="#38bdf8" font-size="13" font-weight="700" letter-spacing="2.2">NEO SENTINEL // ORBITAL PROXIMITY RADAR</text>
+    <text x="28" y="54" fill="#94a3b8" font-size="11">UTC DATE: 2026-12-28  ·  LOGARITHMIC LUNAR DISTANCE SCALE (LD)</text>
+    <rect x="786" y="18" width="146" height="28" rx="14" fill="#062c22" stroke="#10b981" stroke-width="1.2"/>
+    <text x="859" y="36" fill="#6ee7b7" font-size="11.5" font-weight="700" text-anchor="middle" letter-spacing="1.4">STATUS: NOMINAL</text>
+  </g>
+  <line x1="24" y1="68" x2="936" y2="68" stroke="#1e293b" stroke-width="1"/>
+
+  <!-- Radar scope grid and logarithmic distance rings -->
+  <g id="radar-grid">
+    <line x1="67.0" y1="308.0" x2="523.0" y2="308.0" stroke="#1e293b" stroke-width="1" stroke-dasharray="3 5"/>
+    <line x1="295.0" y1="80.0" x2="295.0" y2="536.0" stroke="#1e293b" stroke-width="1" stroke-dasharray="3 5"/>
+    <circle cx="295.0" cy="308.0" r="52.0" fill="none" stroke="#38bdf8" stroke-opacity="0.65" stroke-width="1.3" stroke-dasharray="5 4"/>
+    <text x="300.0" y="252.0" fill="#7dd3fc" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">1 LD · MOON</text>
+    <circle cx="295.0" cy="308.0" r="99.6" fill="none" stroke="#1e3a5f" stroke-opacity="0.55" stroke-width="1.0"/>
+    <text x="300.0" y="204.4" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">5 LD</text>
+    <circle cx="295.0" cy="308.0" r="142.2" fill="none" stroke="#1e3a5f" stroke-opacity="0.55" stroke-width="1.0"/>
+    <text x="300.0" y="161.8" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">15 LD</text>
+    <circle cx="295.0" cy="308.0" r="192.4" fill="none" stroke="#1e3a5f" stroke-opacity="0.55" stroke-width="1.0"/>
+    <text x="300.0" y="111.6" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">50 LD</text>
+    <circle cx="295.0" cy="308.0" r="222.0" fill="none" stroke="#1e3a5f" stroke-opacity="0.55" stroke-width="1.0"/>
+    <text x="300.0" y="82.0" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">100+ LD</text>
+    <!-- Earth at center -->
+    <circle cx="295.0" cy="308.0" r="22" fill="url(#earthGlow)"/>
+    <circle cx="295.0" cy="308.0" r="10.5" fill="url(#earthGrad)" stroke="#bae6fd" stroke-width="1"/>
+    <text x="295.0" y="331.0" fill="#bae6fd" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9" font-weight="700" text-anchor="middle">EARTH</text>
+  </g>
+
+  <!-- Plotted Near-Earth Objects -->
+  <g id="neo-objects">
+    <g>
+      <title>(2015 XN) | 51.04 LD (19,628,957 km) | 40.2-90.0 m | 4.64 km/s</title>
+      <circle cx="196.0" cy="142.0" r="7.4" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1.1"/>
+      <text x="182.6" y="138.0" fill="#cbd5e1" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">2015 XN (51.0 LD)</text>
+    </g>
+    <g>
+      <title>(2020 AM) | 66.12 LD (25,429,328 km) | 30.5-68.2 m | 2.83 km/s</title>
+      <circle cx="171.7" cy="470.9" r="7.2" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1.1"/>
+      <text x="158.6" y="466.9" fill="#cbd5e1" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">2020 AM (66.1 LD)</text>
+    </g>
+    <g>
+      <title>(2018 YC2) | 66.27 LD (25,486,312 km) | 76.7-171.4 m | 41.51 km/s</title>
+      <circle cx="263.8" cy="510.0" r="8.0" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1.1"/>
+      <text x="249.9" y="506.0" fill="#cbd5e1" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">2018 YC2 (66.3 LD)</text>
+    </g>
+    <g>
+      <title>(2019 UT9) | 102.39 LD (39,377,797 km) | 518.3-1158.9 m | 18.97 km/s</title>
+      <circle cx="508.7" cy="247.7" r="9.6" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1.1"/>
+      <text x="493.1" y="243.7" fill="#cbd5e1" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">2019 UT9 (102.4 LD)</text>
+    </g>
+    <g>
+      <title>(2015 PP291) | 145.15 LD (55,820,658 km) | 584.2-1306.3 m | 21.38 km/s</title>
+      <circle cx="169.4" cy="491.0" r="9.7" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1.1"/>
+      <text x="153.7" y="487.0" fill="#cbd5e1" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">2015 PP291 (145.2 LD)</text>
+    </g>
+    <g>
+      <title>(2008 FS6) | 176.16 LD (67,747,418 km) | 88.4-197.7 m | 6.71 km/s</title>
+      <circle cx="512.7" cy="264.3" r="8.1" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1.1"/>
+      <text x="498.6" y="260.3" fill="#cbd5e1" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">2008 FS6 (176.2 LD)</text>
+    </g>
+    <g>
+      <title>(2009 SW171) | 190.67 LD (73,327,704 km) | 16.0-35.8 m | 7.22 km/s</title>
+      <circle cx="83.9" cy="376.6" r="6.6" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1.1"/>
+    </g>
+  </g>
+
+  <!-- Right telemetry panel -->
+  <g id="telemetry-panel">
+    <rect x="572" y="84" width="360" height="446" rx="10" fill="url(#panelGrad)" stroke="#1e293b" stroke-width="1.2"/>
+    <text x="590" y="110" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700" letter-spacing="1.6">DAILY TELEMETRY</text>
+    <line x1="590" y1="120" x2="914" y2="120" stroke="#1e293b" stroke-width="1"/>
+
+    <!-- 4 KPI tiles -->
+    <rect x="590" y="132" width="156" height="62" rx="7" fill="#0b1324" stroke="#1e293b"/>
+    <text x="602" y="150" fill="#64748b" font-family="ui-monospace, monospace" font-size="9.5">OBJECTS TRACKED</text>
+    <text x="602" y="180" fill="#f8fafc" font-family="ui-monospace, monospace" font-size="22" font-weight="700">7</text>
+
+    <rect x="758" y="132" width="156" height="62" rx="7" fill="#0b1324" stroke="#1e293b"/>
+    <text x="770" y="150" fill="#64748b" font-family="ui-monospace, monospace" font-size="9.5">HAZARDOUS (PHA)</text>
+    <text x="770" y="180" fill="#34d399" font-family="ui-monospace, monospace" font-size="22" font-weight="700">0</text>
+
+    <rect x="590" y="204" width="156" height="64" rx="7" fill="#0b1324" stroke="#1e293b"/>
+    <text x="602" y="222" fill="#64748b" font-family="ui-monospace, monospace" font-size="9.5">CLOSEST PASS</text>
+    <text x="602" y="246" fill="#38bdf8" font-family="ui-monospace, monospace" font-size="16" font-weight="700">51.04 LD</text>
+    <text x="602" y="261" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="9">19,628,957 km</text>
+
+    <rect x="758" y="204" width="156" height="64" rx="7" fill="#0b1324" stroke="#1e293b"/>
+    <text x="770" y="222" fill="#64748b" font-family="ui-monospace, monospace" font-size="9.5">MAX DIAM / SPEED</text>
+    <text x="770" y="246" fill="#e2e8f0" font-family="ui-monospace, monospace" font-size="15" font-weight="700">1,306.3 m</text>
+    <text x="770" y="261" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="9">Peak 41.51 km/s</text>
+
+    <text x="590" y="294" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" letter-spacing="1.4">CLOSEST APPROACHES</text>
+    <line x1="590" y1="303" x2="914" y2="303" stroke="#1e293b" stroke-width="1"/>
+    <circle cx="596" cy="320" r="3.5" fill="#38bdf8"/>
+    <text x="608" y="324" fill="#f1f5f9" font-family="ui-monospace, monospace" font-size="11" font-weight="700">2015 XN</text>
+    <text x="914" y="324" fill="#38bdf8" text-anchor="end" font-family="ui-monospace, monospace" font-size="11" font-weight="700">51.04 LD</text>
+    <text x="608" y="338" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="9.5">40-90 m · 4.64 km/s (Mach 14)</text>
+    <circle cx="596" cy="358" r="3.5" fill="#38bdf8"/>
+    <text x="608" y="362" fill="#f1f5f9" font-family="ui-monospace, monospace" font-size="11" font-weight="700">2020 AM</text>
+    <text x="914" y="362" fill="#38bdf8" text-anchor="end" font-family="ui-monospace, monospace" font-size="11" font-weight="700">66.12 LD</text>
+    <text x="608" y="376" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="9.5">31-68 m · 2.83 km/s (Mach 8)</text>
+    <circle cx="596" cy="396" r="3.5" fill="#38bdf8"/>
+    <text x="608" y="400" fill="#f1f5f9" font-family="ui-monospace, monospace" font-size="11" font-weight="700">2018 YC2</text>
+    <text x="914" y="400" fill="#38bdf8" text-anchor="end" font-family="ui-monospace, monospace" font-size="11" font-weight="700">66.27 LD</text>
+    <text x="608" y="414" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="9.5">77-171 m · 41.51 km/s (Mach 121)</text>
+    <circle cx="596" cy="434" r="3.5" fill="#38bdf8"/>
+    <text x="608" y="438" fill="#f1f5f9" font-family="ui-monospace, monospace" font-size="11" font-weight="700">2019 UT9</text>
+    <text x="914" y="438" fill="#38bdf8" text-anchor="end" font-family="ui-monospace, monospace" font-size="11" font-weight="700">102.39 LD</text>
+    <text x="608" y="452" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="9.5">518-1159 m · 18.97 km/s (Mach 55)</text>
+    <circle cx="596" cy="472" r="3.5" fill="#38bdf8"/>
+    <text x="608" y="476" fill="#f1f5f9" font-family="ui-monospace, monospace" font-size="11" font-weight="700">2015 PP291</text>
+    <text x="914" y="476" fill="#38bdf8" text-anchor="end" font-family="ui-monospace, monospace" font-size="11" font-weight="700">145.15 LD</text>
+    <text x="608" y="490" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="9.5">584-1306 m · 21.38 km/s (Mach 62)</text>
+  </g>
+
+  <!-- Footer legend -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#94a3b8">
+    <circle cx="34" cy="554" r="5" fill="#0284c7" stroke="#bae6fd" stroke-width="1"/>
+    <text x="46" y="558">Earth</text>
+    <circle cx="110" cy="554" r="4.5" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1"/>
+    <text x="122" y="558">Standard NEO</text>
+    <circle cx="228" cy="554" r="4.5" fill="#f43f5e" stroke="#fecdd3" stroke-width="1"/>
+    <circle cx="228" cy="554" r="8" fill="none" stroke="#fb7185" stroke-width="1" stroke-dasharray="2 2"/>
+    <text x="242" y="558">Potentially Hazardous (PHA)</text>
+    <circle cx="432" cy="554" r="4.5" fill="#f59e0b" stroke="#fef3c7" stroke-width="1"/>
+    <text x="444" y="558">&lt; 1 LD Sub-Lunar</text>
+    <text x="932" y="558" text-anchor="end" fill="#64748b">Dot radius ∝ diameter · Source: NASA NeoWs</text>
+  </g>
+</svg>
