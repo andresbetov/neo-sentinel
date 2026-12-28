@@ -138,13 +138,17 @@
           <div class="radar-well" id="radarWell">
             <div id="radarContainer" class="radar-container"></div>
             <div id="radarHud" class="radar-hud-tooltip" hidden role="tooltip"></div>
-            <p class="radar-tap-hint mobile-only">⌖ Tap any node to inspect</p>
-            <p class="radar-epoch mono" id="radarEpoch">EPOCH: —</p>
-            <p class="radar-locked mono" id="radarLocked">LOCKED TARGET: —</p>
+            <p class="radar-epoch mono" id="radarEpoch" hidden>EPOCH: —</p>
+            <p class="radar-locked mono" id="radarLocked" hidden>LOCKED TARGET: —</p>
           </div>
           <div class="radar-footer desktop-only">
             <span class="mono" id="radarFooterLeft">Waiting for telemetry…</span>
+            <span class="mono" id="radarFooterLocked">LOCKED TARGET: —</span>
             <span class="mono muted">Click target to inspect · Scroll to zoom</span>
+          </div>
+          <div class="radar-footer radar-footer-mobile mobile-only">
+            <span class="mono">Tap any node to inspect</span>
+            <span class="mono muted" id="radarFooterMobile">EPOCH —</span>
           </div>
           <div class="radar-mobile-legend mobile-only" aria-hidden="true">
             <span><i class="lg-earth">●</i> Earth</span>
@@ -168,6 +172,7 @@
           <div>
             <h2 id="trendsTitle" class="section-title">14-Day Orbital Flux &amp; Minimum Miss Distance</h2>
             <p class="section-sub">Daily NeoWs close-approach volume (stacked PHA segment) overlaid with closest daily miss distance (LD) · Click any date to switch epoch</p>
+            <p class="section-sub trend-archive-note mono" id="trendArchiveNote" hidden></p>
           </div>
           <div class="trends-tools">
             <div class="chart-legend" aria-hidden="true">
@@ -191,8 +196,11 @@
           <div class="catalog-toolbar-left">
             <h2 id="catalogTitle" class="section-title desktop-only">Close-Approach Technical Catalog</h2>
             <div class="mobile-catalog-head mobile-only">
-              <h2 class="mobile-section-title">APPROACH TELEMETRY</h2>
-              <span class="mono muted" id="mobileCatalogMeta">Showing —</span>
+              <div class="mobile-catalog-title-row">
+                <h2 class="mobile-section-title">APPROACH TELEMETRY</h2>
+                <span class="catalog-count-badge mono" id="mobileCatalogMeta">— of —</span>
+              </div>
+              <p class="mobile-catalog-sub mono" id="mobileCatalogSort">By proximity</p>
             </div>
             <div class="scope-toggle desktop-only" role="group" aria-label="Catalog scope">
               <button type="button" id="scopeDay" class="active">Selected Day (<span id="scopeDayCount">0</span>)</button>
@@ -264,7 +272,7 @@
           <p class="footer-source mono">DATA SOURCE: NASA NeoWs API &amp; JPL CNEOS SBDB</p>
           <p class="footer-links">
             <a id="footerCsv" href="./data/asteroids.csv">asteroids.csv ↗</a>
-            <a id="footerSvg" href="./assets/radar-today.svg">orbital-radar.svg ↗</a>
+            <a id="footerSvg" href="./assets/radar-today.svg">radar-today.svg ↗</a>
             <a href="https://github.com/andresbetov/neo-sentinel" target="_blank" rel="noopener noreferrer">GitHub Repository ↗</a>
           </p>
           <p class="footer-note">NEO Sentinel Mission Control · Automated Daily UTC Telemetry · 1 LD = 384,400 km</p>
