@@ -1,0 +1,23 @@
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+build/
+dist/
+.venv/
+venv/
+
+# Local env & temporary alert artifacts
+.env
+.env.*
+alerts.json
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEO Sentinel — Mission Control</title>
+  <meta name="description" content="Live NASA Near-Earth Object orbital proximity radar, exact technical telemetry, and historical Hall of Fame." />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-dot" aria-hidden="true"></div>
+        <div>
+          <p class="eyebrow">NASA NEOWS // ORBITAL TELEMETRY</p>
+          <h1>NEO Sentinel Mission Control</h1>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div id="threatBadge" class="threat-badge nominal">STATUS: LOADING</div>
+        <label class="date-control" for="dateSelect">
+          <span>UTC Date</span>
+          <select id="dateSelect" aria-label="Select UTC observation date"></select>
+        </label>
+      </div>
+    </header>
+
+    <main class="main-grid">
+      <!-- KPI Row -->
+      <section class="kpi-grid" aria-label="Daily telemetry summary">
+        <article class="kpi-card">
+          <span class="kpi-label">Objects Tracked</span>
+          <strong id="kpiTotal" class="kpi-value">—</strong>
+          <span id="kpiDateSub" class="kpi-sub">UTC snapshot</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Potentially Hazardous (PHA)</span>
+          <strong id="kpiPha" class="kpi-value">—</strong>
+          <span id="kpiSentrySub" class="kpi-sub">Sentry monitored: —</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Closest Approach</span>
+          <strong id="kpiClosest" class="kpi-value accent-cyan">—</strong>
+          <span id="kpiClosestSub" class="kpi-sub">—</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Largest Max Diameter</span>
+          <strong id="kpiLargest" class="kpi-value">—</strong>
+          <span id="kpiFastestSub" class="kpi-sub">Peak velocity: —</span>
+        </article>
+      </section>
+
+      <!-- Radar + Inspector -->
+      <section class="radar-section">
+        <div class="panel radar-panel">
+          <div class="panel-header">
+            <div>
+              <h2>Logarithmic Orbital Proximity Radar</h2>
+              <p class="panel-subtitle">Click or tap any object to inspect exact NASA telemetry &amp; human-scale context</p>
+            </div>
+            <div class="radar-legend">
+              <span class="legend-item"><i class="dot dot-neo"></i>NEO</span>
+              <span class="legend-item"><i class="dot dot-pha"></i>PHA</span>
+              <span class="legend-item"><i class="dot dot-sub"></i>&lt;1 LD</span>
+            </div>
+          </div>
+          <div id="radarContainer" class="radar-container" aria-live="polite"></div>
+        </div>
+
+        <aside class="panel inspector-panel" aria-label="Selected asteroid telemetry">
+          <div class="panel-header">
+            <div>
+              <h2>Object Telemetry Inspector</h2>
+              <p class="panel-subtitle">Exact NASA JPL parameters</p>
+            </div>
+          </div>
+          <div id="inspectorBody" class="inspector-body">
+            <p class="muted">Select an asteroid on the radar or in the table below.</p>
+          </div>
+        </aside>
+      </section>
+
+      <!-- 30-Day Trend + All-Time Hall of Fame -->
+      <section class="analytics-section">
+        <div class="panel trend-panel">
+          <div class="panel-header">
+            <div>
+              <h2>30-Day Orbital Activity Trend</h2>
+              <p class="panel-subtitle">Daily NEO detections &amp; PHA passes</p>
+            </div>
+            <span id="trendDaysLabel" class="mono-pill">— days</span>
+          </div>
+          <div id="trendChart" class="trend-chart"></div>
+        </div>
+
+        <div class="panel records-panel">
+          <div class="panel-header">
+            <div>
+              <h2>All-Time Hall of Fame</h2>
+              <p id="recordsMeta" class="panel-subtitle">Cumulative records across all scans</p>
+            </div>
+          </div>
+          <div id="recordsGrid" class="records-grid"></div>
+        </div>
+      </section>
+
+      <!-- Filterable / Sortable Technical Table -->
+      <section class="panel table-panel">
+        <div class="panel-header table-header">
+          <div>
+            <h2>Close-Approach Technical Catalog</h2>
+            <p class="panel-subtitle">Full NASA NeoWs measurements preserved alongside human-scale annotations</p>
+          </div>
+          <div class="table-controls">
+            <input id="searchInput" type="search" placeholder="Filter by name or ID…" aria-label="Filter objects by name or NASA ID" />
+            <div class="filter-pills" role="group" aria-label="Hazard filter">
+              <button id="filterAll" class="pill active" type="button">All</button>
+              <button id="filterPha" class="pill" type="button">PHA Only</button>
+            </div>
+            <select id="sortSelect" aria-label="Sort observations">
+              <option value="distance_asc">Sort: Closest (LD)</option>
+              <option value="diameter_desc">Sort: Largest Diameter</option>
+              <option value="velocity_desc">Sort: Fastest Velocity</option>
+              <option value="name_asc">Sort: Name (A–Z)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Object (JPL)</th>
+                <th>Flags</th>
+                <th>Miss Distance</th>
+                <th>Est. Diameter (m)</th>
+                <th>Relative Velocity</th>
+                <th>Mag (H)</th>
+                <th>Approach (UTC)</th>
+                <th>Human-Scale Context</th>
+              </tr>
+            </thead>
+            <tbody id="catalogBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>NEO Sentinel · Automated daily telemetry via GitHub Actions &amp; NASA NeoWs API</span>
+      <span id="generatedAt" class="mono"></span>
+    </footer>
+  </div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
