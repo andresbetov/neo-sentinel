@@ -1,581 +1,1115 @@
-(() => {
-  "use strict";
+import {
+  classifyDay,
+  dailySeries,
+  daySummary,
+  distanceUnitLabel,
+  escapeHtml,
+  fmt,
+  fmtInt,
+  formatDateShort,
+  formatDistance,
+  formatTimeUtc,
+  hallOfFame,
+  loadTelemetry,
+  objectsForDate,
+  proximityFill,
+  resolveAssetPaths,
+  safeHttpUrl,
+  sentryUrl,
+  threatLabel,
+  threatSymbol,
+} from "./lib/data.js";
+import { markerPoint, radarScaleMax, renderRadar } from "./lib/radar.js";
 
-  const state = {
-    dataBase: "./data",
-    manifest: null,
-    records: null,
-    snapshot: null,
-    selectedId: null,
-    phaOnly: false,
-    searchQuery: "",
-    sortBy: "distance_asc",
+const state = {
+  objects: [],
+  dates: [],
+  selectedDate: null,
+  selectedKey: null,
+  hoverKey: null,
+  unit: "ld",
+  filter: "all",
+  scope: "day",
+  search: "",
+  sortBy: "distance",
+  sortDir: "asc",
+  range: "14",
+  zoom: 1,
+  csvUrl: "./data/asteroids.csv",
+  svgUrl: "./assets/radar-today.svg",
+  syncedAt: null,
+  lastError: null,
+  loading: true,
+  sheetOpen: false,
+  drawerOpen: false,
+};
+
+const els = {};
+
+function $(id) {
+  return document.getElementById(id);
+}
+
+function isMobile() {
+  return window.matchMedia("(max-width: 899px)").matches;
+}
+
+function dayObjects() {
+  return objectsForDate(state.objects, state.selectedDate);
+}
+
+function scopedObjects() {
+  return state.scope === "archive" ? state.objects : dayObjects();
+}
+
+function matchesFilter(obj) {
+  if (state.filter === "pha") return obj.pha;
+  if (state.filter === "close") return obj.missLd < 5;
+  if (state.filter === "sentry") return obj.sentry;
+  return true;
+}
+
+function matchesSearch(obj) {
+  if (!state.search) return true;
+  const q = state.search.toLowerCase();
+  return obj.name.toLowerCase().includes(q) || obj.id.toLowerCase().includes(q);
+}
+
+function visibleObjects() {
+  return scopedObjects().filter((o) => matchesFilter(o) && matchesSearch(o));
+}
+
+function selectedObject() {
+  return state.objects.find((o) => o.key === state.selectedKey) || dayObjects()[0] || null;
+}
+
+function badge(kind, compact = false) {
+  const map = {
+    nominal: ["●", "NOMINAL"],
+    elevated: ["◆", "ELEVATED"],
+    critical: ["▲", "CRITICAL"],
+    pha: ["⬡", "PHA"],
+    sentry: ["⌖", "SENTRY"],
   };
+  const [sym, label] = map[kind];
+  return `<span class="badge ${kind}${compact ? " compact" : ""}"><span class="badge-symbol" aria-hidden="true">${sym}</span>${label}</span>`;
+}
 
-  const els = {
-    threatBadge: document.getElementById("threatBadge"),
-    dateSelect: document.getElementById("dateSelect"),
-    kpiTotal: document.getElementById("kpiTotal"),
-    kpiDateSub: document.getElementById("kpiDateSub"),
-    kpiPha: document.getElementById("kpiPha"),
-    kpiSentrySub: document.getElementById("kpiSentrySub"),
-    kpiClosest: document.getElementById("kpiClosest"),
-    kpiClosestSub: document.getElementById("kpiClosestSub"),
-    kpiLargest: document.getElementById("kpiLargest"),
-    kpiFastestSub: document.getElementById("kpiFastestSub"),
-    radarContainer: document.getElementById("radarContainer"),
-    inspectorBody: document.getElementById("inspectorBody"),
-    trendChart: document.getElementById("trendChart"),
-    trendDaysLabel: document.getElementById("trendDaysLabel"),
-    recordsMeta: document.getElementById("recordsMeta"),
-    recordsGrid: document.getElementById("recordsGrid"),
-    searchInput: document.getElementById("searchInput"),
-    filterAll: document.getElementById("filterAll"),
-    filterPha: document.getElementById("filterPha"),
-    sortSelect: document.getElementById("sortSelect"),
-    catalogBody: document.getElementById("catalogBody"),
-    generatedAt: document.getElementById("generatedAt"),
+function objectBadges(obj, compact = false) {
+  const bits = [badge(obj.threat, compact)];
+  if (obj.pha) bits.push(badge("pha", compact));
+  if (obj.sentry) bits.push(badge("sentry", compact));
+  return bits.join("");
+}
+
+function threatColor(obj) {
+  if (obj.threat === "critical") return "var(--status-critical-text)";
+  if (obj.threat === "elevated") return "var(--status-elevated-text)";
+  return "var(--status-nominal-text)";
+}
+
+function accentForThreat(threat) {
+  if (threat === "critical") return "var(--status-critical-accent)";
+  if (threat === "elevated") return "var(--status-elevated-accent)";
+  return "var(--status-nominal-accent)";
+}
+
+function announce(msg) {
+  els.liveRegion.textContent = msg;
+}
+
+function setBusy(busy) {
+  document.body.classList.toggle("is-loading", busy);
+  document.body.setAttribute("aria-busy", busy ? "true" : "false");
+}
+
+function applyAssetLinks() {
+  const paths = resolveAssetPaths();
+  state.svgUrl = paths.svg;
+  ["linkCsv", "footerCsv"].forEach((id) => {
+    if (els[id]) els[id].href = state.csvUrl.startsWith("http") ? state.csvUrl : paths.csv;
+  });
+  ["linkSvg", "footerSvg", "offlineSvgLink"].forEach((id) => {
+    if (els[id]) els[id].href = paths.svg;
+  });
+}
+
+function renderStatus() {
+  const objs = dayObjects();
+  const summary = daySummary(objs);
+  const threat = state.lastError ? "offline" : summary.threat;
+  els.statusPill.className = `status-pill ${threat}`;
+  const symbol = threat === "offline" ? "▲" : threatSymbol(summary.threat);
+  els.statusPill.querySelector(".status-pill-symbol").textContent = symbol;
+  if (state.lastError) {
+    els.statusPillText.textContent = "OFFLINE · DATA SYNC FAILED";
+  } else if (summary.threat === "critical") {
+    const n = objs.filter((o) => o.missLd < 1).length;
+    els.statusPillText.textContent = `CRITICAL · ${n} SUB-LUNAR PASS${n === 1 ? "" : "ES"}`;
+  } else if (summary.threat === "elevated") {
+    els.statusPillText.textContent = `ELEVATED · ${summary.elevated} WATCH OBJECT${summary.elevated === 1 ? "" : "S"}`;
+  } else {
+    els.statusPillText.textContent = isMobile() ? "NOMINAL" : "NOMINAL · ALL PASSES > 10 LD";
+  }
+
+  els.dateLabel.textContent = state.selectedDate ? `${state.selectedDate} UTC` : "— UTC";
+  if (els.dateCountMobile) {
+    els.dateCountMobile.textContent = objs.length ? `· ${objs.length} NEO` : "";
+  }
+  const idx = state.dates.indexOf(state.selectedDate);
+  els.datePrev.disabled = idx <= 0;
+  els.dateNext.disabled = idx < 0 || idx >= state.dates.length - 1;
+
+  els.syncIndicator.classList.toggle("offline", Boolean(state.lastError));
+  if (state.lastError) {
+    els.syncLabel.textContent = "Offline · sync failed";
+  } else if (state.syncedAt) {
+    const t = String(state.syncedAt).match(/T(\d{2}:\d{2})/);
+    els.syncLabel.textContent = t ? `Synced ${t[1]} UTC` : "Synced";
+  } else {
+    els.syncLabel.textContent = "Synced";
+  }
+}
+
+function renderBanner() {
+  if (state.lastError || state.loading) {
+    els.threatBanner.hidden = true;
+    return;
+  }
+  const objs = dayObjects();
+  const summary = daySummary(objs);
+  const threat = summary.threat;
+  els.threatBanner.hidden = false;
+  els.threatBanner.className = `threat-banner ${threat}`;
+  let message = "All passes > 10 LD · 0 PHA";
+  let right = `${state.selectedDate || "—"} · NASA NeoWs Synced`;
+  let action = "";
+  if (threat === "critical") {
+    const target = objs.filter((o) => o.missLd < 1).sort((a, b) => a.missLd - b.missLd)[0];
+    message = `Sub-Lunar Pass Detected: ${target.name} at ${fmt(target.missLd, 4)} LD`;
+    right = "Priority Alert";
+    action = `<button type="button" class="btn-inspect" data-inspect="${escapeHtml(target.key)}">Inspect ${escapeHtml(target.name)} →</button>`;
+  } else if (threat === "elevated") {
+    const closest = summary.closest;
+    message = `${summary.pha} PHA${summary.pha === 1 ? "" : "s"} tracked · Closest ${fmt(closest.missLd, 2)} LD`;
+    right = `Watchlist Active · ${summary.total} Object${summary.total === 1 ? "" : "s"}`;
+  } else {
+    message = `All passes > 10 LD · ${summary.pha} PHA`;
+  }
+  els.threatBanner.innerHTML = `
+    <div class="threat-banner-left">
+      <span class="threat-state">STATE ${threat === "nominal" ? "A" : threat === "elevated" ? "B" : "C"}</span>
+      <span class="sync-dot" style="background:${accentForThreat(threat)}"></span>
+      <span class="threat-brand">NEO SENTINEL</span>
+      ${badge(threat, true)}
+      <span class="threat-msg">${escapeHtml(message)}</span>
+    </div>
+    <div class="threat-banner-right">
+      <span class="threat-meta">${escapeHtml(right)}</span>
+      ${action}
+    </div>
+  `;
+}
+
+function renderKpis() {
+  const objs = dayObjects();
+  const s = daySummary(objs);
+  const unit = state.unit;
+  els.kpiObjectsValue.textContent = String(s.total);
+  els.kpiObjectsSub.textContent = isMobile()
+    ? `${s.pha} PHA · ${s.sentry} Sentry`
+    : `${state.selectedDate || "—"} UTC · NeoWs Live`;
+  els.kpiPhaValue.textContent = `${s.pha} PHA`;
+  els.kpiPhaSub.textContent = `${s.sentry} Sentry monitored · ${s.elevated} elevated`;
+
+  if (s.closest) {
+    els.kpiClosestValue.textContent = formatDistance(s.closest, unit);
+    els.kpiClosestValue.style.color = s.closest.threat === "critical" ? "var(--status-critical-accent)" : "var(--text-primary)";
+    els.kpiClosestSub.textContent = isMobile()
+      ? s.closest.name
+      : `${s.closest.name} · ${fmtInt(s.closest.missKm)} km`;
+    els.kpiClosest.classList.toggle("critical-border", s.closest.missLd < 1);
+    els.kpiClosest.dataset.key = s.closest.key;
+  } else {
+    els.kpiClosestValue.textContent = "—";
+    els.kpiClosestSub.textContent = "No close approaches";
+    els.kpiClosest.classList.remove("critical-border");
+  }
+
+  if (s.largest) {
+    els.kpiLargestValue.textContent = `${fmt(s.largest.dMax, 1)} m`;
+    els.kpiLargestSub.textContent = isMobile()
+      ? s.largest.name
+      : `${s.largest.name} · ${s.largest.humanDiam || "est. max"}`;
+    els.kpiLargest.dataset.key = s.largest.key;
+  }
+  if (s.fastest) {
+    els.kpiPeakValue.textContent = `${fmt(s.fastest.vKms, 2)} km/s`;
+    els.kpiPeakSub.textContent = isMobile()
+      ? `Mach ${fmt(s.fastest.mach, 1)}`
+      : `${s.fastest.name} · Mach ${fmt(s.fastest.mach, 1)}`;
+    els.kpiPeak.dataset.key = s.fastest.key;
+  }
+
+  const labels = {
+    kpiObjects: isMobile() ? "OBJECTS" : "OBJECTS TRACKED",
+    kpiClosest: isMobile() ? "CLOSEST" : "CLOSEST APPROACH",
+    kpiLargest: isMobile() ? "LARGEST" : "LARGEST MAX DIAMETER",
+    kpiPeak: isMobile() ? "PEAK SPEED" : "PEAK RELATIVE VELOCITY",
   };
+  Object.entries(labels).forEach(([id, text]) => {
+    const lab = els[id]?.querySelector(".kpi-label");
+    if (lab) lab.textContent = text;
+  });
+}
 
-  function escapeHtml(str) {
-    return String(str ?? "")
-      .replaceAll("&", "&amp;")
-      .replaceAll("<", "&lt;")
-      .replaceAll(">", "&gt;")
-      .replaceAll('"', "&quot;")
-      .replaceAll("'", "&#39;");
+function rulerMarkup(obj, compact) {
+  const inside = obj.missLd < 1;
+  const scaleMax = Math.max(obj.missLd, 1);
+  const logFrac = (ld) => Math.log10(Math.max(ld, 0) + 1) / Math.log10(scaleMax + 1);
+  const pct = inside ? Math.max(6, Math.min(94, obj.missLd * 100)) : Math.max(8, Math.min(94, logFrac(obj.missLd) * 100));
+  const moonPct = inside ? 100 : Math.max(10, Math.min(90, logFrac(1) * 100));
+  const headerRight = inside
+    ? `INSIDE LUNAR ORBIT · ${(obj.missLd * 100).toFixed(1)}%`
+    : `BEYOND LUNAR ORBIT · ${fmt(obj.missLd, 1)} LD`;
+  return `
+    <div class="ruler-card">
+      <div class="card-head">
+        <span class="card-kicker">${compact ? "EARTH – MOON PROXIMITY RULER" : "EARTH–MOON PROXIMITY RULER"}</span>
+        <span class="mono ${inside ? "critical-text" : "accent-text"}" style="font-size:10px;font-weight:500">${headerRight}</span>
+      </div>
+      <div class="ruler-track" style="margin-top:10px">
+        <div class="ruler-fill" style="width:${pct}%;background:${accentForThreat(obj.threat)};opacity:.85"></div>
+        <span class="ruler-dot earth-dot"></span>
+        <span class="moon-dot" style="left:${moonPct}%"></span>
+        <span class="obj-dot" style="left:${pct}%;background:${accentForThreat(obj.threat)}"></span>
+        <span class="ruler-obj-label" style="left:${pct}%;color:${threatColor(obj)}">${threatSymbol(obj.threat)} ${fmt(obj.missLd, 2)} LD</span>
+      </div>
+      <div class="ruler-foot">
+        <span class="accent-text">${compact ? "0 LD · Earth" : "EARTH · 0 LD"}</span>
+        <span style="color:${threatColor(obj)}">${fmt(obj.missLd, 2)} LD · ${escapeHtml(obj.name)}</span>
+        <span class="muted">${compact ? "1.0 LD · Moon" : "MOON · 1.00 LD"}</span>
+      </div>
+    </div>
+  `;
+}
+
+function scaleMarkup(obj) {
+  const span = Math.max(obj.dMax, 1);
+  const left = (obj.dMin / span) * 100;
+  const width = Math.max(4, ((obj.dMax - obj.dMin) / span) * 100);
+  const avg = (obj.dAvg / span) * 100;
+  return `
+    <div class="scale-card">
+      <div class="card-head">
+        <span class="card-kicker">DIAMETER UNCERTAINTY &amp; HUMAN SCALE</span>
+        <span class="mono accent-text" style="font-size:10px;font-weight:500">AVG ${fmt(obj.dAvg, 1)} m</span>
+      </div>
+      <div class="diam-track">
+        <div class="diam-fill" style="left:${left}%;width:${width}%;background:rgba(56,189,248,.75)"></div>
+        <span class="obj-dot" style="left:${avg}%;width:2px;height:12px;border-radius:1px;background:#EEF2F7;border:0"></span>
+      </div>
+      <div class="ruler-foot">
+        <span>${fmt(obj.dMin, 1)} m</span>
+        <span>${fmt(obj.dMax, 1)} m</span>
+      </div>
+      <div class="scale-chips">
+        <div class="scale-chip"><span>HEIGHT</span><strong>${escapeHtml(obj.humanDiam || "—")}</strong></div>
+        <div class="scale-chip"><span>SPEED</span><strong>~${fmt(obj.concorde, 0)}× Concorde</strong></div>
+        <div class="scale-chip"><span>LIGHT-TIME</span><strong>${fmt(obj.lightTimeSec, 2)} sec</strong></div>
+      </div>
+    </div>
+  `;
+}
+
+function inspectorMarkup(obj, expanded) {
+  if (!obj) return `<p class="muted">No close approaches recorded for this UTC date.</p>`;
+  const jpl = safeHttpUrl(obj.jplUrl);
+  const distColor = obj.threat === "critical" ? "var(--status-critical-accent)" : threatColor(obj);
+  return `
+    <div>
+      <div class="insp-kicker-row">
+        <p class="insp-kicker">${expanded ? "TELEMETRY INSPECTOR DRAWER" : "SELECTED TARGET · TELEMETRY INSPECTOR"}</p>
+        <span class="insp-time">${escapeHtml(formatTimeUtc(obj.datetime))}</span>
+      </div>
+      <div class="insp-title-row">
+        <h2 class="insp-name">${escapeHtml(obj.name)}</h2>
+        ${expanded ? `<span class="mono muted" style="font-size:10px">NASA JPL ID ${escapeHtml(obj.id)}</span>` : ""}
+      </div>
+      <p class="insp-meta">NASA JPL ID: ${escapeHtml(obj.id)} · Orbiting: ${escapeHtml(obj.orbiting)} · Close Approach ${escapeHtml(obj.date)}</p>
+      <div class="badge-row" style="margin-top:8px">${objectBadges(obj, expanded)}</div>
+    </div>
+    <div class="metric-grid">
+      <div class="metric-cell">
+        <span class="metric-label">MISS DISTANCE</span>
+        <strong class="metric-value" style="color:${distColor}">${formatDistance(obj, state.unit)}</strong>
+        <span class="metric-sub">${fmtInt(obj.missKm)} km · ${fmt(obj.missAu, 6)} AU</span>
+      </div>
+      <div class="metric-cell">
+        <span class="metric-label">EST. DIAMETER</span>
+        <strong class="metric-value">${fmt(obj.dMin, 1)} – ${fmt(obj.dMax, 1)} m</strong>
+        <span class="metric-sub">Avg ${fmt(obj.dAvg, 1)} m · albedo 0.05–0.25</span>
+      </div>
+      <div class="metric-cell">
+        <span class="metric-label">RELATIVE VELOCITY</span>
+        <strong class="metric-value">${fmt(obj.vKms, 4)} km/s</strong>
+        <span class="metric-sub">${fmtInt(obj.vKmh)} km/h · Mach ${fmt(obj.mach, 1)}</span>
+      </div>
+      <div class="metric-cell">
+        <span class="metric-label">ABS. MAGNITUDE (H)</span>
+        <strong class="metric-value">H = ${fmt(obj.h, 3)}</strong>
+        <span class="metric-sub">${obj.sentry ? "Sentry Monitored" : "Not on Sentry"} · ${escapeHtml(obj.orbiting)}</span>
+      </div>
+    </div>
+    ${rulerMarkup(obj, false)}
+    ${scaleMarkup(obj)}
+    ${obj.sentry ? `
+      <div class="sentry-note">
+        <strong>⌖ JPL SENTRY TABLE ACTIVE</strong>
+        <p>Active monitoring · exact miss ${fmt(obj.missLd, 4)} LD · H = ${fmt(obj.h, 3)}</p>
+        <a class="btn-sentry" href="${escapeHtml(sentryUrl(obj))}" target="_blank" rel="noopener noreferrer">View Official Assessment ↗</a>
+      </div>` : ""}
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      ${jpl ? `<a class="btn-jpl" href="${escapeHtml(jpl)}" target="_blank" rel="noopener noreferrer">Open Official NASA JPL SBDB Entry ↗</a>` : `<p class="muted">Official JPL URL unavailable for this entry.</p>`}
+      ${expanded ? "" : `<button type="button" class="btn-expand" id="expandInspector">Expand inspector</button>`}
+    </div>
+  `;
+}
+
+function renderInspector() {
+  const obj = selectedObject();
+  els.inspectorBody.innerHTML = inspectorMarkup(obj, false);
+  const expand = $("expandInspector");
+  if (expand) expand.addEventListener("click", () => openDrawer());
+}
+
+function renderRadarPanel() {
+  const objs = dayObjects();
+  const dMax = radarScaleMax(objs);
+  els.radarScaleChip.textContent = `LOG₁₀ · 0–${Math.round(dMax)} LD`;
+  const inside = objs.filter((o) => o.missLd < 1).length;
+  if (inside) {
+    els.insideMoonPill.hidden = false;
+    els.insideMoonPill.textContent = `${inside} INSIDE MOON`;
+  } else {
+    els.insideMoonPill.hidden = true;
   }
+  renderRadar(els.radarContainer, {
+    objects: objs,
+    selectedKey: state.selectedKey,
+    hoverKey: state.hoverKey,
+    filterFn: (obj) => matchesFilter(obj) && matchesSearch(obj),
+    zoom: state.zoom,
+    mobile: isMobile(),
+    unit: state.unit,
+  });
+  const sel = selectedObject();
+  els.radarEpoch.textContent = `EPOCH: ${state.selectedDate || "—"} 12:00 UTC · GEOCENTRIC ECLIPTIC`;
+  els.radarLocked.textContent = sel
+    ? `LOCKED TARGET: ${sel.name} · ${formatDistance(sel, state.unit)}`
+    : "LOCKED TARGET: —";
+  els.radarLocked.style.color = sel ? threatColor(sel) : "var(--text-muted)";
+  const minLd = objs.length ? Math.min(...objs.map((o) => o.missLd)) : 0;
+  const maxLd = objs.length ? Math.max(...objs.map((o) => o.missLd)) : 0;
+  els.radarFooterLeft.textContent = objs.length
+    ? `${objs.length} objects plotted · Range ${fmt(minLd, 2)} – ${fmt(maxLd, 2)} LD (unclamped logarithmic projection)`
+    : "No objects plotted for this epoch";
+  els.zoomResetPct.textContent = `${Math.round(state.zoom * 100)}%`;
+  bindRadarNodes();
+}
 
-  function safeHttpUrl(url) {
-    if (typeof url !== "string") return "";
-    const trimmed = url.trim();
-    if (!trimmed) return "";
-    try {
-      const parsed = new URL(trimmed);
-      if (parsed.protocol === "https:" || parsed.protocol === "http:") {
-        return parsed.href;
-      }
-      return "";
-    } catch {
-      return "";
-    }
-  }
-
-  function fmtNum(val, decimals = 2) {
-    if (val === null || val === undefined || Number.isNaN(Number(val))) return "—";
-    return Number(val).toLocaleString("en-US", {
-      minimumFractionDigits: decimals,
-      maximumFractionDigits: decimals,
+function bindRadarNodes() {
+  els.radarContainer.querySelectorAll(".neo-node, .radar-callout").forEach((node) => {
+    const key = node.getAttribute("data-key");
+    node.addEventListener("mouseenter", () => {
+      state.hoverKey = key;
+      highlightCross(key);
+      showHud(key);
     });
-  }
-
-  async function fetchJsonWithFallback(relPath) {
-    const candidates = [`${state.dataBase}/${relPath}`, `../data/${relPath}`];
-    let lastErr = null;
-    for (const url of candidates) {
-      try {
-        const resp = await fetch(url, { cache: "no-store" });
-        if (resp.ok) {
-          if (url.startsWith("../data/")) state.dataBase = "../data";
-          return await resp.json();
-        }
-        lastErr = new Error(`HTTP ${resp.status} for ${url}`);
-      } catch (err) {
-        lastErr = err;
-      }
-    }
-    throw lastErr || new Error(`Failed to load ${relPath}`);
-  }
-
-  function hashAngle(id) {
-    let h = 2166136261;
-    const s = String(id);
-    for (let i = 0; i < s.length; i += 1) {
-      h ^= s.charCodeAt(i);
-      h = Math.imul(h, 16777619);
-    }
-    return ((h >>> 0) / 4294967295) * Math.PI * 2;
-  }
-
-  function ldToRadius(ld, rMin, rMax) {
-    const clamped = Math.max(0, Math.min(Number(ld) || 0, 100));
-    const frac = Math.log10(1 + clamped) / Math.log10(101);
-    return rMin + (rMax - rMin) * frac;
-  }
-
-  function renderRadar() {
-    const snap = state.snapshot;
-    if (!snap) return;
-
-    const size = 520;
-    const cx = size / 2;
-    const cy = size / 2;
-    const rMin = 24;
-    const rMax = 228;
-    const rings = [
-      { ld: 1, label: "1 LD · MOON", moon: true },
-      { ld: 5, label: "5 LD", moon: false },
-      { ld: 15, label: "15 LD", moon: false },
-      { ld: 50, label: "50 LD", moon: false },
-      { ld: 100, label: "100+ LD", moon: false },
-    ];
-
-    const ringMarkup = rings
-      .map((ring) => {
-        const r = ldToRadius(ring.ld, rMin, rMax);
-        const stroke = ring.moon ? "#38bdf8" : "#1e3a5f";
-        const dash = ring.moon ? 'stroke-dasharray="5 4"' : "";
-        return `
-          <circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="none"
-            stroke="${stroke}" stroke-opacity="0.65" stroke-width="${ring.moon ? 1.4 : 1}" ${dash} />
-          <text x="${cx + 5}" y="${(cy - r - 4).toFixed(1)}" fill="${ring.moon ? "#7dd3fc" : "#64748b"}"
-            font-family="ui-monospace, monospace" font-size="9.5">${ring.label}</text>
-        `;
-      })
-      .join("");
-
-    const objects = snap.objects || [];
-    const nodesMarkup = objects
-      .map((obj) => {
-        const r = ldToRadius(obj.miss_distance_ld, rMin, rMax);
-        const angle = hashAngle(obj.neo_reference_id);
-        const x = cx + r * Math.cos(angle);
-        const y = cy + r * Math.sin(angle);
-        const clampedDiam = Math.max(1, Math.min(obj.estimated_diameter_max_m || 10, 5000));
-        const dotR = 4 + (Math.log10(clampedDiam) / Math.log10(5000)) * 7.5;
-        const isSelected = obj.neo_reference_id === state.selectedId;
-        const isSub = Number(obj.miss_distance_ld) < 1.0;
-
-        let fill = "#38bdf8";
-        let stroke = "#e0f2fe";
-        if (obj.is_potentially_hazardous) {
-          fill = "#f43f5e";
-          stroke = "#fecdd3";
-        } else if (isSub) {
-          fill = "#f59e0b";
-          stroke = "#fef3c7";
-        }
-
-        const halo = obj.is_potentially_hazardous
-          ? `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(dotR + 5).toFixed(1)}"
-               fill="none" stroke="#fb7185" stroke-width="1.2" stroke-dasharray="2.5 2" />`
-          : "";
-
-        const selRing = isSelected
-          ? `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(dotR + 9).toFixed(1)}"
-               fill="none" stroke="#f8fafc" stroke-width="1.8" />`
-          : "";
-
-        return `
-          <g class="neo-node" data-neo-id="${escapeHtml(obj.neo_reference_id)}" role="button" tabindex="0"
-             aria-label="${escapeHtml(obj.name)} at ${fmtNum(obj.miss_distance_ld, 2)} lunar distances">
-            <title>${escapeHtml(obj.name)} · ${fmtNum(obj.miss_distance_ld, 2)} LD · ${fmtNum(obj.estimated_diameter_max_m, 1)} m</title>
-            ${halo}
-            ${selRing}
-            <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${dotR.toFixed(1)}"
-              fill="${fill}" stroke="${stroke}" stroke-width="1.2" />
-          </g>
-        `;
-      })
-      .join("");
-
-    const emptyNote =
-      objects.length === 0
-        ? `<text x="${cx}" y="${cy + 68}" fill="#64748b" font-family="ui-monospace, monospace" font-size="11" text-anchor="middle">NO CLOSE APPROACHES REPORTED</text>`
-        : "";
-
-    els.radarContainer.innerHTML = `
-      <svg viewBox="0 0 ${size} ${size}" role="img" aria-label="Interactive orbital proximity radar">
-        <defs>
-          <radialGradient id="earthCore" cx="35%" cy="35%" r="70%">
-            <stop offset="0%" stop-color="#7dd3fc" />
-            <stop offset="55%" stop-color="#0284c7" />
-            <stop offset="100%" stop-color="#082f49" />
-          </radialGradient>
-        </defs>
-        <line x1="${cx - rMax - 8}" y1="${cy}" x2="${cx + rMax + 8}" y2="${cy}" stroke="#1e293b" stroke-dasharray="3 5" />
-        <line x1="${cx}" y1="${cy - rMax - 8}" x2="${cx}" y2="${cy + rMax + 8}" stroke="#1e293b" stroke-dasharray="3 5" />
-        ${ringMarkup}
-        <circle cx="${cx}" cy="${cy}" r="11" fill="url(#earthCore)" stroke="#bae6fd" stroke-width="1.1" />
-        <text x="${cx}" y="${cy + 23}" fill="#bae6fd" font-family="ui-monospace, monospace" font-size="9" font-weight="700" text-anchor="middle">EARTH</text>
-        ${nodesMarkup}
-        ${emptyNote}
-      </svg>
-    `;
-
-    els.radarContainer.querySelectorAll(".neo-node").forEach((node) => {
-      const select = () => selectObject(node.getAttribute("data-neo-id"));
-      node.addEventListener("click", select);
-      node.addEventListener("keydown", (ev) => {
-        if (ev.key === "Enter" || ev.key === " ") {
-          ev.preventDefault();
-          select();
-        }
-      });
+    node.addEventListener("mouseleave", () => {
+      state.hoverKey = null;
+      highlightCross(null);
+      hideHud();
     });
-  }
-
-  function renderInspector() {
-    const snap = state.snapshot;
-    if (!snap || !snap.objects || snap.objects.length === 0) {
-      els.inspectorBody.innerHTML = '<p class="muted">No close approaches recorded for this UTC date.</p>';
-      return;
-    }
-    const obj = snap.objects.find((o) => o.neo_reference_id === state.selectedId) || snap.objects[0];
-    state.selectedId = obj.neo_reference_id;
-
-    const flags = [
-      obj.is_potentially_hazardous ? '<span class="tag tag-pha">PHA</span>' : '<span class="tag tag-neo">NEO</span>',
-      obj.is_sentry_object ? '<span class="tag tag-sentry">SENTRY</span>' : "",
-    ].join("");
-
-    const safeUrl = safeHttpUrl(obj.nasa_jpl_url);
-    const jplLinkMarkup = safeUrl
-      ? `<a class="jpl-btn" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">Open Official NASA JPL Small-Body Entry ↗</a>`
-      : '<p class="muted mono" style="font-size:0.78rem;">Official JPL URL unavailable for this entry.</p>';
-
-    els.inspectorBody.innerHTML = `
-      <div class="inspector-title">
-        <h3>${escapeHtml(obj.name)}</h3>
-        <div>${flags}</div>
-      </div>
-      <div class="muted mono" style="font-size:0.75rem;">
-        NASA ID: ${escapeHtml(obj.neo_reference_id)} · Orbiting: ${escapeHtml(obj.orbiting_body)} · UTC: ${escapeHtml(obj.close_approach_datetime_utc)}
-      </div>
-
-      <div class="spec-grid">
-        <div class="spec-item">
-          <span>Miss Distance</span>
-          <strong class="accent-cyan">${fmtNum(obj.miss_distance_ld, 4)} LD</strong>
-          <small>${fmtNum(obj.miss_distance_km, 0)} km · ${fmtNum(obj.miss_distance_au, 6)} AU</small>
-        </div>
-        <div class="spec-item">
-          <span>Estimated Diameter</span>
-          <strong>${fmtNum(obj.estimated_diameter_min_m, 1)} – ${fmtNum(obj.estimated_diameter_max_m, 1)} m</strong>
-          <small>Average: ${fmtNum(obj.estimated_diameter_avg_m, 1)} m</small>
-        </div>
-        <div class="spec-item">
-          <span>Relative Velocity</span>
-          <strong>${fmtNum(obj.relative_velocity_km_s, 3)} km/s</strong>
-          <small>${fmtNum(obj.relative_velocity_km_h, 0)} km/h · Mach ${fmtNum(obj.relative_velocity_mach, 1)}</small>
-        </div>
-        <div class="spec-item">
-          <span>Absolute Magnitude (H)</span>
-          <strong>${fmtNum(obj.absolute_magnitude_h, 2)}</strong>
-          <small>Lower H = intrinsically brighter/larger</small>
-        </div>
-      </div>
-
-      <div class="human-box">
-        <strong>Human-Scale Context:</strong><br />
-        • Size: ${escapeHtml(obj.human_scale?.diameter_comparison)}<br />
-        • Speed: ${escapeHtml(obj.human_scale?.velocity_comparison)}<br />
-        • Proximity: ${escapeHtml(obj.human_scale?.distance_comparison)}
-      </div>
-
-      ${jplLinkMarkup}
-    `;
-  }
-
-  function renderTable() {
-    const snap = state.snapshot;
-    if (!snap) return;
-
-    let items = [...(snap.objects || [])];
-    if (state.phaOnly) {
-      items = items.filter((o) => o.is_potentially_hazardous);
-    }
-    if (state.searchQuery) {
-      const q = state.searchQuery.toLowerCase();
-      items = items.filter(
-        (o) =>
-          String(o.name ?? "").toLowerCase().includes(q) ||
-          String(o.neo_reference_id ?? "").toLowerCase().includes(q)
-      );
-    }
-
-    items.sort((a, b) => {
-      switch (state.sortBy) {
-        case "diameter_desc":
-          return b.estimated_diameter_max_m - a.estimated_diameter_max_m;
-        case "velocity_desc":
-          return b.relative_velocity_km_s - a.relative_velocity_km_s;
-        case "name_asc":
-          return String(a.name ?? "").localeCompare(String(b.name ?? ""));
-        case "distance_asc":
-        default:
-          return a.miss_distance_ld - b.miss_distance_ld;
+    node.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      selectObject(key, { openSheet: isMobile() });
+    });
+    node.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        selectObject(key, { openSheet: isMobile(), openDrawer: !isMobile() && ev.key === "Enter" });
       }
     });
+  });
+}
 
-    if (items.length === 0) {
-      const emptyMsg =
-        (snap.objects || []).length === 0
-          ? "No close approaches reported for this UTC date."
-          : "No matching objects for current filters.";
-      els.catalogBody.innerHTML = `<tr><td colspan="8" class="muted">${emptyMsg}</td></tr>`;
-      return;
+function showHud(key) {
+  if (isMobile()) return;
+  const obj = state.objects.find((o) => o.key === key);
+  if (!obj) return;
+  const pt = markerPoint(els.radarContainer, key);
+  els.radarHud.hidden = false;
+  els.radarHud.innerHTML = `
+    <div class="hud-top">
+      <p class="hud-name">${escapeHtml(obj.name)}</p>
+      <span class="hud-flag">${obj.missLd < 1 ? "SUB-LUNAR PASS" : threatLabel(obj.threat)}</span>
+    </div>
+    <div class="badge-row" style="margin-top:8px">${objectBadges(obj, true)}</div>
+    <div class="hud-rule"></div>
+    <div class="hud-row"><span>MISS DIST.</span><strong style="color:${threatColor(obj)}">${fmt(obj.missLd, 4)} LD</strong><small>(${fmtInt(obj.missKm)} km)</small></div>
+    <div class="hud-row"><span>VELOCITY</span><strong>${fmt(obj.vKms, 2)} km/s</strong><small>(Mach ${fmt(obj.mach, 1)})</small></div>
+    <div class="hud-row"><span>DIAMETER</span><strong>${fmt(obj.dMin, 0)}–${fmt(obj.dMax, 0)} m</strong><small>(avg ${fmt(obj.dAvg, 0)} m)</small></div>
+    <div class="hud-foot"><span>Click to lock inspector</span><span class="mono">ENTER ↵</span></div>
+  `;
+  const well = els.radarWell.getBoundingClientRect();
+  let left = (pt?.x || 40) + 16;
+  let top = (pt?.y || 40) - 20;
+  if (left + 300 > well.width) left = (pt?.x || 40) - 312;
+  if (top + 210 > well.height - 8) top = Math.max(8, (pt?.y || 40) - 220);
+  els.radarHud.style.left = `${Math.max(8, left)}px`;
+  els.radarHud.style.top = `${Math.max(8, top)}px`;
+}
+
+function hideHud() {
+  els.radarHud.hidden = true;
+}
+
+function highlightCross(key) {
+  document.querySelectorAll("[data-row-key]").forEach((row) => {
+    row.classList.toggle("cross", Boolean(key) && row.getAttribute("data-row-key") === key);
+  });
+}
+
+function sortObjects(items) {
+  const dir = state.sortDir === "asc" ? 1 : -1;
+  return [...items].sort((a, b) => {
+    switch (state.sortBy) {
+      case "name":
+        return dir * a.name.localeCompare(b.name);
+      case "threat": {
+        const rank = { critical: 0, elevated: 1, nominal: 2 };
+        return dir * (rank[a.threat] - rank[b.threat] || a.missLd - b.missLd);
+      }
+      case "velocity":
+        return dir * (a.vKms - b.vKms);
+      case "diameter":
+        return dir * (a.dMax - b.dMax);
+      case "approach":
+        return dir * a.datetime.localeCompare(b.datetime);
+      case "distance":
+      default:
+        return dir * (a.missLd - b.missLd);
     }
+  });
+}
 
-    els.catalogBody.innerHTML = items
-      .map((o) => {
-        const selectedClass = o.neo_reference_id === state.selectedId ? "selected" : "";
-        const flags = [
-          o.is_potentially_hazardous ? '<span class="tag tag-pha">PHA</span>' : '<span class="tag tag-neo">NEO</span>',
-          o.is_sentry_object ? '<span class="tag tag-sentry">SENTRY</span>' : "",
-        ].join("");
-        const safeUrl = safeHttpUrl(o.nasa_jpl_url);
-        const nameMarkup = safeUrl
-          ? `<a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" class="mono"><strong>${escapeHtml(o.name)}</strong></a>`
-          : `<span class="mono"><strong>${escapeHtml(o.name)}</strong></span>`;
+function renderCatalog() {
+  const scoped = scopedObjects();
+  const visible = sortObjects(visibleObjects());
+  els.scopeDayCount.textContent = String(dayObjects().length);
+  els.scopeArchiveCount.textContent = String(state.objects.length);
+  els.countAll.textContent = String(scoped.length);
+  els.countPha.textContent = String(scoped.filter((o) => o.pha).length);
+  els.countClose.textContent = String(scoped.filter((o) => o.missLd < 5).length);
+  els.countSentry.textContent = String(scoped.filter((o) => o.sentry).length);
+  els.mobileCatalogMeta.textContent = `Showing ${visible.length} of ${scoped.length} · By proximity`;
 
-        return `
-          <tr class="${selectedClass}" data-neo-id="${escapeHtml(o.neo_reference_id)}">
-            <td>
-              ${nameMarkup}
-              <div class="muted mono" style="font-size:0.72rem;">ID ${escapeHtml(o.neo_reference_id)}</div>
-            </td>
-            <td>${flags}</td>
-            <td class="mono">
-              <strong class="accent-cyan">${fmtNum(o.miss_distance_ld, 2)} LD</strong>
-              <div class="muted" style="font-size:0.74rem;">${fmtNum(o.miss_distance_km, 0)} km · ${fmtNum(o.miss_distance_au, 5)} AU</div>
-            </td>
-            <td class="mono">
-              ${fmtNum(o.estimated_diameter_min_m, 1)}–${fmtNum(o.estimated_diameter_max_m, 1)} m
-              <div class="muted" style="font-size:0.74rem;">avg ${fmtNum(o.estimated_diameter_avg_m, 1)} m</div>
-            </td>
-            <td class="mono">
-              ${fmtNum(o.relative_velocity_km_s, 2)} km/s
-              <div class="muted" style="font-size:0.74rem;">${fmtNum(o.relative_velocity_km_h, 0)} km/h · Mach ${fmtNum(o.relative_velocity_mach, 1)}</div>
-            </td>
-            <td class="mono">${fmtNum(o.absolute_magnitude_h, 2)}</td>
-            <td class="mono" style="white-space:nowrap;">${escapeHtml(o.close_approach_datetime_utc)}</td>
-            <td>${escapeHtml(o.human_scale?.diameter_comparison)}; ${escapeHtml(o.human_scale?.distance_comparison)}</td>
-          </tr>
-        `;
-      })
-      .join("");
+  document.querySelectorAll(".filter-pill").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.filter === state.filter);
+  });
+  els.scopeDay.classList.toggle("active", state.scope === "day");
+  els.scopeArchive.classList.toggle("active", state.scope === "archive");
 
-    els.catalogBody.querySelectorAll("tr[data-neo-id]").forEach((row) => {
-      row.addEventListener("click", (ev) => {
-        if (ev.target && ev.target.closest("a")) return;
-        selectObject(row.getAttribute("data-neo-id"));
-      });
-    });
+  document.querySelectorAll(".sort-btn").forEach((btn) => {
+    const active = btn.dataset.sort === state.sortBy;
+    btn.classList.toggle("active", active);
+    const th = btn.closest("th");
+    if (th) th.setAttribute("aria-sort", active ? (state.sortDir === "asc" ? "ascending" : "descending") : "none");
+    const ind = btn.querySelector(".sort-ind");
+    if (active) {
+      if (ind) ind.textContent = state.sortDir === "asc" ? "↑" : "↓";
+      else btn.insertAdjacentHTML("beforeend", ` <span class="sort-ind">${state.sortDir === "asc" ? "↑" : "↓"}</span>`);
+    } else if (ind) {
+      ind.remove();
+    }
+  });
+
+  const empty = visible.length === 0;
+  els.emptyFilter.hidden = !empty;
+  if (empty) {
+    const reason = state.filter === "pha"
+      ? `No PHA approaches recorded on ${state.selectedDate} UTC`
+      : "No matching objects for the current filters";
+    els.emptyTitle.textContent = reason;
+    els.emptyDetail.textContent = `Active filter hides ${scoped.length} remaining orbital pass${scoped.length === 1 ? "" : "es"}.`;
   }
 
-  function renderSummary() {
-    const snap = state.snapshot;
-    if (!snap) return;
-    const s = snap.summary;
-    const rawLevel = String(s.threat_level || "NOMINAL").toLowerCase();
-    const level = ["nominal", "elevated", "critical"].includes(rawLevel) ? rawLevel : "nominal";
-
-    els.threatBadge.className = `threat-badge ${level}`;
-    els.threatBadge.textContent = `STATUS: ${String(s.threat_level || "NOMINAL")}`;
-
-    els.kpiTotal.textContent = String(s.total_count);
-    els.kpiDateSub.textContent = `Date: ${snap.date_utc} UTC`;
-
-    els.kpiPha.textContent = String(s.pha_count);
-    els.kpiPha.className = `kpi-value ${s.pha_count > 0 ? "accent-crimson" : "accent-emerald"}`;
-    els.kpiSentrySub.textContent = `Sentry monitored: ${s.sentry_count}`;
-
-    els.kpiClosest.textContent = s.closest_approach_ld !== null ? `${fmtNum(s.closest_approach_ld, 2)} LD` : "—";
-    els.kpiClosestSub.textContent = s.closest_object_name
-      ? `${s.closest_object_name} (${fmtNum(s.closest_approach_km, 0)} km)`
-      : "No close approaches";
-
-    els.kpiLargest.textContent = s.largest_diameter_max_m !== null ? `${fmtNum(s.largest_diameter_max_m, 1)} m` : "—";
-    els.kpiFastestSub.textContent = s.fastest_velocity_km_s !== null
-      ? `Peak velocity: ${fmtNum(s.fastest_velocity_km_s, 2)} km/s`
-      : "Peak velocity: —";
-
-    els.generatedAt.textContent = `Snapshot generated: ${snap.generated_at_utc}`;
-  }
-
-  function renderTrendChart() {
-    const days = (state.manifest?.days || []).slice(0, 30).reverse();
-    els.trendDaysLabel.textContent = `${days.length} day${days.length === 1 ? "" : "s"}`;
-    if (days.length === 0) {
-      els.trendChart.innerHTML = '<p class="muted">No historical data yet.</p>';
-      return;
-    }
-
-    const w = 540;
-    const h = 195;
-    const padL = 32;
-    const padR = 12;
-    const padT = 16;
-    const padB = 34;
-    const chartW = w - padL - padR;
-    const chartH = h - padT - padB;
-    const maxVal = Math.max(5, ...days.map((d) => Number(d.total_count) || 0));
-    const slotW = chartW / Math.max(days.length, 1);
-    const barW = Math.max(6, Math.min(28, slotW * 0.65));
-
-    const bars = days
-      .map((d, idx) => {
-        const totalCount = Math.max(0, Number(d.total_count) || 0);
-        const phaCount = Math.max(0, Number(d.pha_count) || 0);
-        const x = padL + idx * slotW + (slotW - barW) / 2;
-        const totalH = (totalCount / maxVal) * chartH;
-        const phaH = (phaCount / maxVal) * chartH;
-        const yTotal = padT + chartH - totalH;
-        const yPha = padT + chartH - phaH;
-        const showLabel = days.length <= 10 || idx === 0 || idx === days.length - 1 || idx % 5 === 0;
-        const dateStr = String(d.date ?? "");
-        const dateShort = escapeHtml(dateStr.slice(5));
-        return `
-          <g>
-            <title>${escapeHtml(dateStr)}: ${totalCount} NEOs (${phaCount} PHA)</title>
-            <rect x="${x.toFixed(1)}" y="${yTotal.toFixed(1)}" width="${barW.toFixed(1)}" height="${totalH.toFixed(1)}" rx="3" fill="#38bdf8" fill-opacity="0.72" />
-            ${phaCount > 0 ? `<rect x="${x.toFixed(1)}" y="${yPha.toFixed(1)}" width="${barW.toFixed(1)}" height="${phaH.toFixed(1)}" rx="3" fill="#f43f5e" />` : ""}
-            ${showLabel ? `<text x="${(x + barW / 2).toFixed(1)}" y="${h - 10}" text-anchor="middle" fill="#64748b" font-family="ui-monospace, monospace" font-size="9">${dateShort}</text>` : ""}
-          </g>
-        `;
-      })
-      .join("");
-
-    els.trendChart.innerHTML = `
-      <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="30-day NEO activity bar chart">
-        <line x1="${padL}" y1="${padT + chartH}" x2="${w - padR}" y2="${padT + chartH}" stroke="#334155" />
-        <text x="${padL - 6}" y="${padT + 8}" text-anchor="end" fill="#64748b" font-family="ui-monospace, monospace" font-size="9">${maxVal}</text>
-        <text x="${padL - 6}" y="${padT + chartH}" text-anchor="end" fill="#64748b" font-family="ui-monospace, monospace" font-size="9">0</text>
-        ${bars}
-      </svg>
+  els.catalogBody.innerHTML = visible.map((obj) => {
+    const selected = obj.key === state.selectedKey;
+    return `
+      <tr class="${selected ? "selected" : ""}" data-row-key="${escapeHtml(obj.key)}" tabindex="0">
+        <td>
+          <span class="obj-name">${escapeHtml(obj.name)}</span>
+          <span class="obj-sub">ID ${escapeHtml(obj.id)} · ${escapeHtml(obj.orbiting)}${selected ? " · Selected" : ""}</span>
+        </td>
+        <td><div class="badge-row">${objectBadges(obj)}</div></td>
+        <td>
+          <span class="dist-val" style="color:${threatColor(obj)}">${formatDistance(obj, state.unit)}</span>
+          <span class="mini-bar" aria-hidden="true"><i style="width:${proximityFill(obj.missLd)};background:${accentForThreat(obj.threat)}"></i></span>
+          <span class="dist-sub">${fmtInt(obj.missKm)} km · ${fmt(obj.missAu, 4)} AU</span>
+        </td>
+        <td class="num">
+          <span class="vel-val">${fmt(obj.vKms, 4)} km/s</span>
+          <span class="vel-sub">Mach ${fmt(obj.mach, 1)}</span>
+        </td>
+        <td class="num">
+          <span class="diam-val">${fmt(obj.dMin, 1)} – ${fmt(obj.dMax, 1)} m</span>
+          <span class="diam-sub">${escapeHtml(obj.humanDiam || "")}</span>
+        </td>
+        <td class="num">
+          <span class="appr-val">${escapeHtml(formatTimeUtc(obj.datetime))}</span>
+          <span class="appr-sub">H = ${fmt(obj.h, 3)}</span>
+        </td>
+      </tr>
     `;
-  }
+  }).join("");
 
-  function renderRecords() {
-    const rec = state.records;
-    if (!rec) return;
-    els.recordsMeta.textContent = `${rec.total_days_tracked} day(s) · ${rec.total_observations} observations · ${rec.total_unique_objects} unique NEOs`;
+  els.catalogBody.querySelectorAll("tr[data-row-key]").forEach((row) => {
+    const key = row.getAttribute("data-row-key");
+    row.addEventListener("click", () => selectObject(key));
+    row.addEventListener("mouseenter", () => {
+      state.hoverKey = key;
+      renderRadarPanel();
+    });
+    row.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") selectObject(key);
+    });
+  });
 
-    const cards = [
-      { label: "Closest Approach", entry: rec.closest_approach },
-      { label: "Closest PHA", entry: rec.closest_pha },
-      { label: "Largest Diameter", entry: rec.largest_diameter },
-      { label: "Fastest Velocity", entry: rec.fastest_velocity },
-    ];
-
-    els.recordsGrid.innerHTML = cards
-      .map(({ label, entry }) => {
-        if (!entry) {
-          return `
-            <div class="record-card">
-              <span class="label">${escapeHtml(label)}</span>
-              <span class="val">—</span>
-              <span class="meta">No qualifying record yet</span>
-            </div>
-          `;
-        }
-        const valStr =
-          entry.unit === "LD"
-            ? `${fmtNum(entry.value, 3)} LD`
-            : entry.unit === "m"
-            ? `${fmtNum(entry.value, 1)} m`
-            : `${fmtNum(entry.value, 2)} ${escapeHtml(entry.unit)}`;
-        const safeUrl = safeHttpUrl(entry.nasa_jpl_url);
-        const objMarkup = safeUrl
-          ? `<a class="obj mono" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(entry.name)}</a>`
-          : `<span class="obj mono">${escapeHtml(entry.name)}</span>`;
-
-        return `
-          <div class="record-card">
-            <span class="label">${escapeHtml(label)}</span>
-            <span class="val">${valStr}</span>
-            ${objMarkup}
-            <span class="meta">${escapeHtml(entry.human_scale_note)} · ${escapeHtml(entry.approach_date_utc)}</span>
+  els.mobileCards.innerHTML = visible.map((obj) => {
+    const selected = obj.key === state.selectedKey;
+    return `
+      <button type="button" class="tel-card${selected ? " selected" : ""}" data-row-key="${escapeHtml(obj.key)}">
+        <div class="tel-head">
+          <span class="tel-name">${escapeHtml(obj.name)}</span>
+          <div class="badge-row">${objectBadges(obj, true)}</div>
+        </div>
+        <div class="tel-metrics">
+          <div>
+            <span>MISS DIST</span>
+            <strong style="color:${threatColor(obj)}">${formatDistance(obj, state.unit)}</strong>
+            <div class="prox-bar"><i style="width:${proximityFill(obj.missLd)};background:${accentForThreat(obj.threat)}"></i></div>
           </div>
-        `;
-      })
-      .join("");
+          <div>
+            <span>VELOCITY</span>
+            <strong>${fmt(obj.vKms, 2)} km/s</strong>
+            <small>Mach ${fmt(obj.mach, 1)}</small>
+          </div>
+          <div>
+            <span>EST. DIAMETER</span>
+            <strong>${fmt(obj.dAvg, 1)} m</strong>
+            <small>${fmt(obj.dMin, 0)}–${fmt(obj.dMax, 0)} m</small>
+          </div>
+        </div>
+        <div class="tel-foot">
+          <span>${escapeHtml(formatTimeUtc(obj.datetime))} · ${escapeHtml(obj.humanDiam || "")}</span>
+          <span class="tel-inspect">Inspect →</span>
+        </div>
+      </button>
+    `;
+  }).join("");
+
+  els.mobileCards.querySelectorAll(".tel-card").forEach((card) => {
+    card.addEventListener("click", () => selectObject(card.getAttribute("data-row-key"), { openSheet: true }));
+  });
+}
+
+function renderTrends() {
+  const series = dailySeries(state.objects);
+  if (!series.length) {
+    els.trendChart.innerHTML = `<p class="muted" style="padding:16px">No historical data yet.</p>`;
+    return;
   }
-
-  function selectObject(neoId) {
-    state.selectedId = neoId;
-    renderRadar();
-    renderInspector();
-    renderTable();
+  let windowed = series;
+  if (state.range !== "all") {
+    const n = Number(state.range);
+    windowed = series.slice(-n);
   }
+  const rangeLabel = state.range === "all" ? "Full Archive" : `${state.range}-Day`;
+  els.trendsTitle.textContent = `${rangeLabel} Orbital Flux & Minimum Miss Distance`;
 
-  async function loadDate(dateStr) {
-    const entry = (state.manifest?.days || []).find((d) => d.date === dateStr);
-    const relPath = entry
-      ? entry.path.replace(/^data\//, "")
-      : `daily/${dateStr.slice(0, 4)}/${dateStr}.json`;
-    state.snapshot = await fetchJsonWithFallback(relPath);
-    state.selectedId = state.snapshot.objects?.[0]?.neo_reference_id || null;
-    renderSummary();
-    renderRadar();
-    renderInspector();
-    renderTable();
+  const w = Math.max(640, els.trendChart.clientWidth || 1200);
+  const h = 220;
+  const padL = 36;
+  const padR = 42;
+  const padT = 18;
+  const padB = 32;
+  const chartW = w - padL - padR;
+  const chartH = h - padT - padB;
+  const maxCount = Math.max(4, ...windowed.map((d) => d.total));
+  const maxLd = Math.max(10, ...windowed.map((d) => d.minLd));
+  const slot = Math.min(72, chartW / Math.max(windowed.length, 1));
+  const usedW = slot * windowed.length;
+  const originX = padL + Math.max(0, (chartW - usedW) / 2);
+  const barW = Math.max(10, Math.min(28, slot * 0.5));
+
+  const yCount = (v) => padT + chartH - (v / maxCount) * chartH;
+  const yLd = (v) => padT + chartH - (v / maxLd) * chartH;
+
+  const bars = windowed.map((d, i) => {
+    const x = originX + i * slot + (slot - barW) / 2;
+    const neoH = ((d.total - d.pha) / maxCount) * chartH;
+    const phaH = (d.pha / maxCount) * chartH;
+    const yNeo = padT + chartH - neoH - phaH;
+    const yPha = padT + chartH - phaH;
+    const current = d.date === state.selectedDate;
+    const label = formatDateShort(d.date);
+    return `
+      <g class="trend-day" data-date="${escapeHtml(d.date)}" tabindex="0" role="button" aria-label="${escapeHtml(d.date)} ${d.total} objects">
+        <rect x="${x.toFixed(1)}" y="${yNeo.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(neoH, 0).toFixed(1)}" rx="2" fill="#38BDF8" fill-opacity="0.85" />
+        ${d.pha ? `<rect x="${x.toFixed(1)}" y="${yPha.toFixed(1)}" width="${barW.toFixed(1)}" height="${phaH.toFixed(1)}" rx="2" fill="#FB923C" fill-opacity="0.85" />` : ""}
+        ${current
+          ? `<rect x="${(x + barW / 2 - 28).toFixed(1)}" y="${h - 22}" width="56" height="16" rx="8" fill="#38BDF8" /><text x="${(x + barW / 2).toFixed(1)}" y="${h - 10}" text-anchor="middle" fill="#05070B" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.5" font-weight="700">${escapeHtml(label)} ●</text>`
+          : `<text x="${(x + barW / 2).toFixed(1)}" y="${h - 10}" text-anchor="middle" fill="#738296" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.5">${escapeHtml(label)}</text>`}
+      </g>
+    `;
+  }).join("");
+
+  const pts = windowed.map((d, i) => {
+    const x = originX + i * slot + slot / 2;
+    const y = yLd(d.minLd);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+  const dots = windowed.map((d, i) => {
+    const x = originX + i * slot + slot / 2;
+    const y = yLd(d.minLd);
+    return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3" fill="#F87171" />`;
+  }).join("");
+
+  const minDay = windowed.reduce((a, b) => (a.minLd <= b.minLd ? a : b));
+  const minIdx = windowed.indexOf(minDay);
+  const ax = originX + minIdx * slot + slot / 2;
+  const ay = yLd(minDay.minLd);
+  const note = minDay.minLd < 1 ? `${fmt(minDay.minLd, 2)} LD · Sub-lunar` : `${fmt(minDay.minLd, 2)} LD`;
+
+  els.trendChart.innerHTML = `
+    <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet">
+      ${[0, 0.33, 0.66, 1].map((f) => {
+        const y = padT + chartH * (1 - f);
+        return `<text x="${padL - 6}" y="${y + 3}" text-anchor="end" fill="#738296" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.5">${Math.round(maxCount * f)}</text>
+          <text x="${w - padR + 6}" y="${y + 3}" fill="#FCA5A5" fill-opacity="0.75" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.5">${fmt(maxLd * f, 0)} LD</text>`;
+      }).join("")}
+      <line x1="${padL}" y1="${padT + chartH}" x2="${w - padR}" y2="${padT + chartH}" stroke="rgba(238,242,247,0.11)" />
+      ${bars}
+      <polyline points="${pts.join(" ")}" fill="none" stroke="#F87171" stroke-width="1.6" />
+      ${dots}
+      <g>
+        <rect x="${Math.max(padL, Math.min(w - padR - 124, ax - 59))}" y="${Math.max(6, ay - 24)}" width="118" height="16" rx="8" fill="#2E1E24" stroke="#F8717180" />
+        <text x="${Math.max(padL + 8, Math.min(w - padR - 116, ax - 51))}" y="${Math.max(18, ay - 12)}" fill="#FCA5A5" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.5">${escapeHtml(note)}</text>
+      </g>
+    </svg>
+  `;
+
+  els.trendChart.querySelectorAll(".trend-day").forEach((g) => {
+    const date = g.getAttribute("data-date");
+    const day = windowed.find((d) => d.date === date);
+    g.addEventListener("click", () => setDate(date));
+    g.addEventListener("mousemove", (ev) => {
+      els.chartTooltip.hidden = false;
+      els.chartTooltip.innerHTML = `${escapeHtml(date)}<br>${day.total} NEO · ${day.pha} PHA<br>Min ${fmt(day.minLd, 4)} LD · ${escapeHtml(day.closest?.name || "")}`;
+      els.chartTooltip.style.left = `${ev.clientX + 12}px`;
+      els.chartTooltip.style.top = `${ev.clientY + 12}px`;
+    });
+    g.addEventListener("mouseleave", () => {
+      els.chartTooltip.hidden = true;
+    });
+  });
+}
+
+function hofCard(label, badgeKind, value, color, obj, meta) {
+  if (!obj) {
+    return `
+      <button type="button" class="hof-card" disabled>
+        <div class="hof-card-top"><span class="hof-label">${escapeHtml(label)}</span></div>
+        <div class="hof-value muted">— ${label.includes("PHA") ? "LD" : ""}</div>
+        <div class="hof-foot"><span class="hof-card-meta">No qualifying record yet</span></div>
+      </button>
+    `;
   }
+  return `
+    <button type="button" class="hof-card" data-key="${escapeHtml(obj.key)}">
+      <div class="hof-card-top"><span class="hof-label">${escapeHtml(label)}</span>${badge(badgeKind, true)}</div>
+      <div class="hof-value" style="color:${color}">${value}</div>
+      <div class="hof-foot"><span class="hof-name">${escapeHtml(obj.name)}</span><span class="hof-card-meta">${escapeHtml(meta)}</span></div>
+    </button>
+  `;
+}
 
-  async function init() {
-    try {
-      const [manifest, records] = await Promise.all([
-        fetchJsonWithFallback("index.json"),
-        fetchJsonWithFallback("records.json"),
-      ]);
-      state.manifest = manifest;
-      state.records = records;
-
-      const days = manifest.days || [];
-      if (days.length === 0) {
-        els.dateSelect.innerHTML = '<option value="">No scans yet</option>';
-        els.threatBadge.textContent = "STATUS: NOMINAL";
-        els.radarContainer.innerHTML = '<p class="muted">No orbital scans archived yet.</p>';
-        els.catalogBody.innerHTML = '<tr><td colspan="8" class="muted">No observations recorded yet.</td></tr>';
-      } else {
-        els.dateSelect.innerHTML = days
-          .map((d) => `<option value="${escapeHtml(d.date)}">${escapeHtml(d.date)} (${Number(d.total_count) || 0})</option>`)
-          .join("");
-      }
-
-      renderTrendChart();
-      renderRecords();
-
-      if (manifest.latest_date) {
-        els.dateSelect.value = manifest.latest_date;
-        await loadDate(manifest.latest_date);
-      }
-    } catch (err) {
-      els.radarContainer.innerHTML = `<p class="muted">Unable to load telemetry data: ${escapeHtml(err.message)}</p>`;
-      els.threatBadge.textContent = "STATUS: OFFLINE";
-    }
+function renderHof() {
+  const rec = hallOfFame(state.objects);
+  els.hofMeta.textContent = isMobile()
+    ? `Archive · ${state.objects.length} records`
+    : `Archive span: ${state.objects.length} objects tracked · Click any extreme to inspect`;
+  if (isMobile()) {
+    els.hofGrid.innerHTML = [
+      hofCard("CLOSEST PASS", rec.closest?.threat || "nominal", rec.closest ? formatDistance(rec.closest, state.unit) : "—", rec.closest?.threat === "critical" ? "var(--status-critical-text)" : "var(--text-primary)", rec.closest, rec.closest ? `${formatDateShort(rec.closest.date)}` : ""),
+      hofCard("LARGEST BODY", "nominal", rec.largest ? `${fmt(rec.largest.dMax, 1)} m` : "—", "var(--text-primary)", rec.largest, rec.largest ? formatDateShort(rec.largest.date) : ""),
+      hofCard("PEAK VELOCITY", "nominal", rec.fastest ? `${fmt(rec.fastest.vKms, 2)} km/s` : "—", "var(--accent-telemetry)", rec.fastest, rec.fastest ? `M ${fmt(rec.fastest.mach, 0)}` : ""),
+      rec.sentry
+        ? hofCard("SENTRY WATCH", "sentry", `H = ${fmt(rec.sentry.h, 2)}`, "var(--status-sentry-text)", rec.sentry, "Active")
+        : hofCard("CLOSEST PHA", "pha", rec.closestPha ? formatDistance(rec.closestPha, state.unit) : "— LD", "var(--status-pha-accent)", rec.closestPha, rec.closestPha ? formatDateShort(rec.closestPha.date) : "No PHA approaches recorded yet"),
+    ].join("");
+  } else {
+    els.hofGrid.innerHTML = [
+      hofCard("CLOSEST APPROACH", rec.closest?.threat || "nominal", rec.closest ? formatDistance(rec.closest, state.unit) : "—", rec.closest?.threat === "critical" ? "var(--status-critical-accent)" : "var(--text-primary)", rec.closest, rec.closest ? `${fmtInt(rec.closest.missKm)} km · ${rec.closest.date}` : ""),
+      hofCard("CLOSEST PHA", "pha", rec.closestPha ? formatDistance(rec.closestPha, state.unit) : "— LD", "var(--status-pha-accent)", rec.closestPha, rec.closestPha ? rec.closestPha.date : "No PHA approaches recorded yet"),
+      hofCard("LARGEST ESTIMATED", rec.largest?.threat || "nominal", rec.largest ? `${fmt(rec.largest.dMax, 1)} m` : "—", "var(--text-primary)", rec.largest, rec.largest ? `${rec.largest.humanDiam} · ${rec.largest.date}` : ""),
+      hofCard("FASTEST RECORDED", rec.fastest?.threat || "nominal", rec.fastest ? `${fmt(rec.fastest.vKms, 4)} km/s` : "—", "var(--accent-telemetry)", rec.fastest, rec.fastest ? `Mach ${fmt(rec.fastest.mach, 1)} · ${rec.fastest.date}` : ""),
+    ].join("");
   }
+  els.hofGrid.querySelectorAll(".hof-card[data-key]").forEach((card) => {
+    card.addEventListener("click", () => {
+      const obj = state.objects.find((o) => o.key === card.dataset.key);
+      if (!obj) return;
+      if (obj.date !== state.selectedDate) setDate(obj.date, obj.key);
+      else selectObject(obj.key, { openSheet: isMobile() });
+    });
+  });
+}
 
-  els.dateSelect.addEventListener("change", async (ev) => {
-    const target = ev.target.value;
-    if (!target) return;
-    try {
-      await loadDate(target);
-    } catch (err) {
-      els.radarContainer.innerHTML = `<p class="muted">Unable to load snapshot for ${escapeHtml(target)}: ${escapeHtml(err.message)}</p>`;
-    }
+function renderAll() {
+  renderStatus();
+  renderBanner();
+  renderKpis();
+  renderRadarPanel();
+  renderInspector();
+  renderTrends();
+  renderCatalog();
+  renderHof();
+}
+
+function selectObject(key, opts = {}) {
+  const obj = state.objects.find((o) => o.key === key);
+  if (!obj) return;
+  if (obj.date !== state.selectedDate && state.scope !== "archive") {
+    state.selectedDate = obj.date;
+  }
+  state.selectedKey = key;
+  renderAll();
+  announce(`Selected ${obj.name}`);
+  if (opts.openSheet && isMobile()) openSheet();
+  if (opts.openDrawer && !isMobile()) openDrawer();
+}
+
+function setDate(date, key) {
+  if (!state.dates.includes(date)) return;
+  state.selectedDate = date;
+  const objs = dayObjects().slice().sort((a, b) => a.missLd - b.missLd);
+  state.selectedKey = key && objs.some((o) => o.key === key) ? key : (objs[0]?.key || null);
+  renderAll();
+}
+
+function openDrawer() {
+  const obj = selectedObject();
+  if (!obj) return;
+  state.drawerOpen = true;
+  els.detailDrawer.hidden = false;
+  els.drawerScrim.hidden = false;
+  els.drawerBody.innerHTML = `
+    <button type="button" class="drawer-esc" id="closeDrawer">ESC ×</button>
+    <div id="drawerTitle">${inspectorMarkup(obj, true)}</div>
+  `;
+  $("closeDrawer").addEventListener("click", closeDrawer);
+  $("closeDrawer").focus();
+  document.body.style.overflow = "hidden";
+}
+
+function closeDrawer() {
+  state.drawerOpen = false;
+  els.detailDrawer.hidden = true;
+  els.drawerScrim.hidden = true;
+  document.body.style.overflow = "";
+}
+
+function sheetMarkup(obj) {
+  const jpl = safeHttpUrl(obj.jplUrl);
+  return `
+    <div class="sheet-head">
+      <p class="sheet-kicker">OBJECT INSPECTOR</p>
+      <h2 class="sheet-title" id="sheetTitle">${escapeHtml(obj.name)}</h2>
+      <p class="sheet-sub">Close Approach · ${escapeHtml(obj.date)} at ${escapeHtml(formatTimeUtc(obj.datetime))}</p>
+      <button type="button" class="sheet-close" id="closeSheet" aria-label="Close inspector">×</button>
+      <div class="badge-row">${objectBadges(obj)}</div>
+    </div>
+    <div class="sheet-details">
+      <div class="metric-grid">
+        <div class="metric-cell">
+          <span class="metric-label">MISS DISTANCE</span>
+          <strong class="metric-value" style="color:${threatColor(obj)}">${fmt(obj.missLd, 4)} LD</strong>
+          <span class="metric-sub">${fmtInt(obj.missKm)} km</span>
+          <span class="metric-sub">${fmt(obj.missAu, 6)} AU</span>
+        </div>
+        <div class="metric-cell">
+          <span class="metric-label">EST. DIAMETER</span>
+          <strong class="metric-value">${fmt(obj.dMin, 1)} – ${fmt(obj.dMax, 1)} m</strong>
+          <span class="metric-sub">Mean: ${fmt(obj.dAvg, 1)} m</span>
+          <span class="metric-sub">Albedo est. 0.14</span>
+        </div>
+        <div class="metric-cell">
+          <span class="metric-label">REL. VELOCITY</span>
+          <strong class="metric-value">${fmt(obj.vKms, 4)} km/s</strong>
+          <span class="metric-sub accent-text">Mach ${fmt(obj.mach, 1)}</span>
+          <span class="metric-sub">${fmtInt(obj.vKmh)} km/h</span>
+        </div>
+        <div class="metric-cell">
+          <span class="metric-label">ABS. MAGNITUDE</span>
+          <strong class="metric-value sentry-text">H = ${fmt(obj.h, 3)}</strong>
+          <span class="metric-sub ${obj.sentry ? "sentry-text" : ""}">${obj.sentry ? "Sentry Monitored" : "Not on Sentry"}</span>
+          <span class="metric-sub">Orbit: ${escapeHtml(obj.orbiting)} NEO</span>
+        </div>
+      </div>
+      ${rulerMarkup(obj, true)}
+      <div class="scale-card">
+        <div class="card-head"><span class="card-kicker">HUMAN-SCALE CONTEXT</span></div>
+        <div class="scale-chips">
+          <div class="scale-chip"><strong>${escapeHtml((obj.humanDiam || "—").split(" ").slice(0, 1).join(" "))}</strong><span>${escapeHtml((obj.humanDiam || "").replace(/^~\S+\s*/, "") || "Diameter")}</span></div>
+          <div class="scale-chip"><strong class="accent-text">~${fmt(obj.concorde, 0)}×</strong><span>Concorde</span></div>
+          <div class="scale-chip"><strong>${fmt(obj.lightTimeSec, 2)} s</strong><span>Light-time</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="sheet-cta">
+      ${jpl ? `<a class="btn-jpl" href="${escapeHtml(jpl)}" target="_blank" rel="noopener noreferrer">Open Official NASA JPL Entry ↗</a>` : ""}
+    </div>
+  `;
+}
+
+function openSheet() {
+  const obj = selectedObject();
+  if (!obj) return;
+  state.sheetOpen = true;
+  els.bottomSheet.hidden = false;
+  els.sheetScrim.hidden = false;
+  els.sheetBody.innerHTML = sheetMarkup(obj);
+  $("closeSheet").addEventListener("click", closeSheet);
+  $("closeSheet").focus();
+  document.body.style.overflow = "hidden";
+}
+
+function closeSheet() {
+  state.sheetOpen = false;
+  els.bottomSheet.hidden = true;
+  els.sheetScrim.hidden = true;
+  document.body.style.overflow = "";
+}
+
+function cycleSelection(dir) {
+  const objs = dayObjects().slice().sort((a, b) => a.missLd - b.missLd);
+  if (!objs.length) return;
+  const idx = Math.max(0, objs.findIndex((o) => o.key === state.selectedKey));
+  const next = objs[(idx + dir + objs.length) % objs.length];
+  selectObject(next.key);
+}
+
+function bindUi() {
+  els.datePrev.addEventListener("click", () => {
+    const idx = state.dates.indexOf(state.selectedDate);
+    if (idx > 0) setDate(state.dates[idx - 1]);
+  });
+  els.dateNext.addEventListener("click", () => {
+    const idx = state.dates.indexOf(state.selectedDate);
+    if (idx >= 0 && idx < state.dates.length - 1) setDate(state.dates[idx + 1]);
   });
   els.searchInput.addEventListener("input", (ev) => {
-    state.searchQuery = ev.target.value.trim();
-    renderTable();
+    state.search = ev.target.value.trim();
+    renderCatalog();
+    renderRadarPanel();
   });
-  els.sortSelect.addEventListener("change", (ev) => {
-    state.sortBy = ev.target.value;
-    renderTable();
+  document.querySelectorAll(".filter-pill").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.filter = btn.dataset.filter;
+      renderCatalog();
+      renderRadarPanel();
+    });
   });
-  els.filterAll.addEventListener("click", () => {
-    state.phaOnly = false;
-    els.filterAll.classList.add("active");
-    els.filterPha.classList.remove("active");
-    renderTable();
+  document.querySelectorAll(".unit-switch button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.unit = btn.dataset.unit;
+      document.querySelectorAll(".unit-switch button").forEach((b) => {
+        const on = b === btn;
+        b.classList.toggle("active", on);
+        b.setAttribute("aria-checked", on ? "true" : "false");
+      });
+      renderAll();
+    });
   });
-  els.filterPha.addEventListener("click", () => {
-    state.phaOnly = true;
-    els.filterPha.classList.add("active");
-    els.filterAll.classList.remove("active");
-    renderTable();
+  document.querySelectorAll(".range-switch button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.range = btn.dataset.range;
+      document.querySelectorAll(".range-switch button").forEach((b) => {
+        const on = b === btn;
+        b.classList.toggle("active", on);
+        b.setAttribute("aria-checked", on ? "true" : "false");
+      });
+      renderTrends();
+    });
+  });
+  els.scopeDay.addEventListener("click", () => {
+    state.scope = "day";
+    renderCatalog();
+  });
+  els.scopeArchive.addEventListener("click", () => {
+    state.scope = "archive";
+    renderCatalog();
+  });
+  document.querySelectorAll(".sort-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (state.sortBy === btn.dataset.sort) state.sortDir = state.sortDir === "asc" ? "desc" : "asc";
+      else {
+        state.sortBy = btn.dataset.sort;
+        state.sortDir = btn.dataset.sort === "distance" || btn.dataset.sort === "name" ? "asc" : "desc";
+      }
+      renderCatalog();
+    });
+  });
+  els.clearFilters.addEventListener("click", () => {
+    state.filter = "all";
+    state.search = "";
+    els.searchInput.value = "";
+    renderCatalog();
+    renderRadarPanel();
+  });
+  els.retrySync.addEventListener("click", () => init());
+  els.zoomIn.addEventListener("click", () => {
+    state.zoom = Math.min(2.5, +(state.zoom + 0.25).toFixed(2));
+    renderRadarPanel();
+  });
+  els.zoomOut.addEventListener("click", () => {
+    state.zoom = Math.max(0.75, +(state.zoom - 0.25).toFixed(2));
+    renderRadarPanel();
+  });
+  els.zoomReset.addEventListener("click", () => {
+    state.zoom = 1;
+    renderRadarPanel();
+  });
+  els.zoomResetPct.addEventListener("click", () => {
+    state.zoom = 1;
+    renderRadarPanel();
+  });
+  els.radarWell.addEventListener("wheel", (ev) => {
+    if (isMobile()) return;
+    ev.preventDefault();
+    state.zoom = Math.max(0.75, Math.min(2.5, +(state.zoom + (ev.deltaY < 0 ? 0.1 : -0.1)).toFixed(2)));
+    renderRadarPanel();
+  }, { passive: false });
+
+  ["kpiClosest", "kpiLargest", "kpiPeak"].forEach((id) => {
+    els[id].addEventListener("click", () => {
+      if (els[id].dataset.key) selectObject(els[id].dataset.key, { openSheet: isMobile() });
+    });
+    els[id].addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" && els[id].dataset.key) selectObject(els[id].dataset.key, { openSheet: isMobile() });
+    });
   });
 
-  init();
-})();
+  els.threatBanner.addEventListener("click", (ev) => {
+    const btn = ev.target.closest("[data-inspect]");
+    if (btn) selectObject(btn.getAttribute("data-inspect"), { openDrawer: !isMobile(), openSheet: isMobile() });
+  });
+
+  els.drawerScrim.addEventListener("click", closeDrawer);
+  els.sheetScrim.addEventListener("click", closeSheet);
+
+  let sheetStartY = null;
+  els.bottomSheet.addEventListener("touchstart", (ev) => {
+    sheetStartY = ev.touches[0].clientY;
+  }, { passive: true });
+  els.bottomSheet.addEventListener("touchend", (ev) => {
+    if (sheetStartY == null) return;
+    const dy = ev.changedTouches[0].clientY - sheetStartY;
+    if (dy > 70) closeSheet();
+    sheetStartY = null;
+  });
+
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") {
+      if (state.sheetOpen) closeSheet();
+      else if (state.drawerOpen) closeDrawer();
+      else {
+        state.zoom = 1;
+        hideHud();
+        renderRadarPanel();
+      }
+    }
+    if (state.sheetOpen || state.drawerOpen) return;
+    if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") {
+      ev.preventDefault();
+      cycleSelection(ev.key === "ArrowRight" ? 1 : -1);
+    }
+    if (ev.key === "Enter" && document.activeElement?.classList?.contains("neo-node")) {
+      selectObject(document.activeElement.getAttribute("data-key"), { openDrawer: !isMobile(), openSheet: isMobile() });
+    }
+  });
+
+  window.addEventListener("resize", () => {
+    renderRadarPanel();
+    renderKpis();
+    renderHof();
+  });
+}
+
+function cacheEls() {
+  [
+    "statusPill", "statusPillText", "datePrev", "dateNext", "dateLabel", "dateCountMobile",
+    "syncIndicator", "syncLabel", "threatBanner", "offlineBanner", "offlineDetail", "offlineCache",
+    "retrySync", "kpiObjects", "kpiObjectsValue", "kpiObjectsSub", "kpiPha", "kpiPhaValue", "kpiPhaSub",
+    "kpiClosest", "kpiClosestValue", "kpiClosestSub", "kpiLargest", "kpiLargestValue", "kpiLargestSub",
+    "kpiPeak", "kpiPeakValue", "kpiPeakSub", "radarScaleChip", "insideMoonPill", "radarWell",
+    "radarContainer", "radarHud", "radarEpoch", "radarLocked", "radarFooterLeft", "zoomOut", "zoomIn",
+    "zoomReset", "zoomResetPct", "inspectorBody", "trendsTitle", "trendChart", "scopeDay", "scopeArchive",
+    "scopeDayCount", "scopeArchiveCount", "searchInput", "countAll", "countPha", "countClose", "countSentry",
+    "emptyFilter", "emptyTitle", "emptyDetail", "clearFilters", "catalogBody", "mobileCards", "mobileCatalogMeta",
+    "hofMeta", "hofGrid", "detailDrawer", "drawerScrim", "drawerBody", "bottomSheet", "sheetScrim", "sheetBody",
+    "chartTooltip", "liveRegion", "linkCsv", "linkSvg", "footerCsv", "footerSvg", "offlineSvgLink",
+  ].forEach((id) => {
+    els[id] = $(id);
+  });
+}
+
+async function init() {
+  setBusy(true);
+  state.loading = true;
+  state.lastError = null;
+  els.offlineBanner.hidden = true;
+  applyAssetLinks();
+  try {
+    const data = await loadTelemetry();
+    state.objects = data.objects;
+    state.dates = data.dates;
+    state.csvUrl = data.csvUrl;
+    state.syncedAt = data.syncedAt;
+    state.selectedDate = data.latestDate;
+    const first = dayObjects().slice().sort((a, b) => a.missLd - b.missLd)[0];
+    state.selectedKey = first?.key || null;
+    applyAssetLinks();
+    state.loading = false;
+    setBusy(false);
+    renderAll();
+  } catch (err) {
+    state.loading = false;
+    state.lastError = err;
+    setBusy(false);
+    els.offlineBanner.hidden = false;
+    els.offlineDetail.textContent = `data/asteroids.csv returned ${err?.message || "a network error"}. The dashboard stays in an explicit crimson failure state until the feed recovers.`;
+    els.offlineCache.textContent = state.syncedAt
+      ? `Last verified cache: ${state.syncedAt} · ${state.objects.length} records`
+      : "Last verified cache: unavailable";
+    renderStatus();
+    announce("Telemetry sync failed");
+  }
+}
+
+cacheEls();
+bindUi();
+init();

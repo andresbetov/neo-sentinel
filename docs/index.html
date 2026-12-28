@@ -5,155 +5,288 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NEO Sentinel — Mission Control</title>
   <meta name="description" content="Live NASA Near-Earth Object orbital proximity radar, exact technical telemetry, and historical Hall of Fame." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
-<body>
-  <div class="app-shell">
-    <header class="topbar">
-      <div class="brand">
-        <div class="brand-dot" aria-hidden="true"></div>
-        <div>
-          <p class="eyebrow">NASA NEOWS // ORBITAL TELEMETRY</p>
-          <h1>NEO Sentinel Mission Control</h1>
-        </div>
-      </div>
+<body class="is-loading" aria-busy="true">
+  <a class="skip-link" href="#main">Skip to mission content</a>
 
-      <div class="topbar-controls">
-        <div id="threatBadge" class="threat-badge nominal">STATUS: LOADING</div>
-        <label class="date-control" for="dateSelect">
-          <span>UTC Date</span>
-          <select id="dateSelect" aria-label="Select UTC observation date"></select>
-        </label>
+  <div class="app-shell" id="appShell">
+    <header class="status-bar" id="statusBar">
+      <div class="status-bar-inner">
+        <div class="status-left">
+          <div class="emblem" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="32" height="32">
+              <circle cx="16" cy="16" r="14.5" fill="#0D1117" stroke="rgba(238,242,247,0.20)" />
+              <circle cx="16" cy="16" r="4.2" fill="#0EA5E9" stroke="#BAE6FD" stroke-width="1.1" />
+              <circle cx="16" cy="16" r="9.2" fill="none" stroke="#38BDF8" stroke-opacity="0.65" stroke-width="1.1" stroke-dasharray="3 2.4" />
+              <circle cx="24.2" cy="11.4" r="1.5" fill="#34D399" />
+            </svg>
+          </div>
+          <div class="brand-stack">
+            <p class="brand-title">NEO SENTINEL</p>
+            <p class="brand-sub">NASA NEOWS // MISSION CONTROL</p>
+          </div>
+          <span class="v-divider desktop-only" aria-hidden="true"></span>
+          <div id="statusPill" class="status-pill nominal" role="status">
+            <span class="status-pill-symbol" aria-hidden="true">●</span>
+            <span id="statusPillText">NOMINAL</span>
+          </div>
+        </div>
+
+        <div class="date-nav" role="group" aria-label="UTC observation date">
+          <button type="button" class="date-nav-btn" id="datePrev" aria-label="Previous UTC date">‹</button>
+          <span class="date-nav-rule" aria-hidden="true"></span>
+          <div class="date-nav-value">
+            <svg class="date-cal" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+              <rect x="2" y="3.2" width="12" height="10.4" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.2" />
+              <path d="M2 6.4h12M5.2 2.2v2.2M10.8 2.2v2.2" stroke="currentColor" stroke-width="1.2" />
+            </svg>
+            <span id="dateLabel" class="mono">— UTC</span>
+            <span id="dateCountMobile" class="date-count mobile-only mono"></span>
+          </div>
+          <span class="date-nav-rule" aria-hidden="true"></span>
+          <button type="button" class="date-nav-btn" id="dateNext" aria-label="Next UTC date">›</button>
+        </div>
+
+        <div class="status-right desktop-only">
+          <div id="syncIndicator" class="sync-indicator">
+            <span class="sync-dot" aria-hidden="true"></span>
+            <span id="syncLabel" class="mono">Syncing…</span>
+          </div>
+          <span class="v-divider short" aria-hidden="true"></span>
+          <nav class="quick-links" aria-label="Telemetry artifacts">
+            <a id="linkCsv" class="quick-link mono" href="./data/asteroids.csv">CSV</a>
+            <a id="linkSvg" class="quick-link mono" href="./assets/radar-today.svg">SVG</a>
+            <a class="quick-link mono" href="https://github.com/andresbetov/neo-sentinel" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+          </nav>
+        </div>
       </div>
     </header>
 
-    <main class="main-grid">
-      <!-- KPI Row -->
-      <section class="kpi-grid" aria-label="Daily telemetry summary">
-        <article class="kpi-card">
-          <span class="kpi-label">Objects Tracked</span>
-          <strong id="kpiTotal" class="kpi-value">—</strong>
-          <span id="kpiDateSub" class="kpi-sub">UTC snapshot</span>
+    <div id="threatBanner" class="threat-banner nominal" role="status" hidden></div>
+
+    <div id="offlineBanner" class="offline-banner" role="alert" hidden>
+      <div class="offline-copy">
+        <span class="badge compact critical"><span class="badge-symbol" aria-hidden="true">▲</span> OFFLINE · DATA SYNC FAILED</span>
+        <strong>Unable to fetch live telemetry feed</strong>
+        <p id="offlineDetail">data/asteroids.csv returned a network error. The dashboard stays in an explicit crimson failure state until the feed recovers.</p>
+        <p id="offlineCache" class="offline-meta mono"></p>
+      </div>
+      <div class="offline-actions">
+        <button type="button" class="btn-retry" id="retrySync">Retry Telemetry Sync</button>
+        <a id="offlineSvgLink" class="offline-fallback mono" href="./assets/radar-today.svg">Fallback: radar-today.svg ↗</a>
+      </div>
+    </div>
+
+    <main id="main" class="main">
+      <section class="kpi-strip" id="kpiStrip" aria-label="Daily telemetry summary">
+        <article class="kpi-card" id="kpiObjects" tabindex="0">
+          <div class="kpi-label-row"><span class="kpi-dot accent"></span><span class="kpi-label">OBJECTS TRACKED</span></div>
+          <strong class="kpi-value mono" id="kpiObjectsValue">—</strong>
+          <span class="kpi-sub mono" id="kpiObjectsSub">UTC snapshot</span>
         </article>
-        <article class="kpi-card">
-          <span class="kpi-label">Potentially Hazardous (PHA)</span>
-          <strong id="kpiPha" class="kpi-value">—</strong>
-          <span id="kpiSentrySub" class="kpi-sub">Sentry monitored: —</span>
+        <article class="kpi-card desktop-kpi" id="kpiPha" tabindex="0">
+          <div class="kpi-label-row"><span class="kpi-dot pha"></span><span class="kpi-label">PHA / SENTRY</span></div>
+          <strong class="kpi-value mono pha-text" id="kpiPhaValue">—</strong>
+          <span class="kpi-sub mono" id="kpiPhaSub">—</span>
         </article>
-        <article class="kpi-card">
-          <span class="kpi-label">Closest Approach</span>
-          <strong id="kpiClosest" class="kpi-value accent-cyan">—</strong>
-          <span id="kpiClosestSub" class="kpi-sub">—</span>
+        <article class="kpi-card" id="kpiClosest" tabindex="0">
+          <div class="kpi-label-row"><span class="kpi-dot critical"></span><span class="kpi-label">CLOSEST APPROACH</span></div>
+          <strong class="kpi-value mono" id="kpiClosestValue">—</strong>
+          <span class="kpi-sub mono" id="kpiClosestSub">—</span>
         </article>
-        <article class="kpi-card">
-          <span class="kpi-label">Largest Max Diameter</span>
-          <strong id="kpiLargest" class="kpi-value">—</strong>
-          <span id="kpiFastestSub" class="kpi-sub">Peak velocity: —</span>
+        <article class="kpi-card" id="kpiLargest" tabindex="0">
+          <div class="kpi-label-row"><span class="kpi-dot muted"></span><span class="kpi-label">LARGEST MAX DIAMETER</span></div>
+          <strong class="kpi-value mono" id="kpiLargestValue">—</strong>
+          <span class="kpi-sub mono" id="kpiLargestSub">—</span>
+        </article>
+        <article class="kpi-card" id="kpiPeak" tabindex="0">
+          <div class="kpi-label-row"><span class="kpi-dot accent"></span><span class="kpi-label">PEAK RELATIVE VELOCITY</span></div>
+          <strong class="kpi-value mono" id="kpiPeakValue">—</strong>
+          <span class="kpi-sub mono" id="kpiPeakSub">—</span>
         </article>
       </section>
 
-      <!-- Radar + Inspector -->
-      <section class="radar-section">
-        <div class="panel radar-panel">
-          <div class="panel-header">
-            <div>
-              <h2>Logarithmic Orbital Proximity Radar</h2>
-              <p class="panel-subtitle">Click or tap any object to inspect exact NASA telemetry &amp; human-scale context</p>
+      <section class="hero-split" aria-label="Orbital radar and object inspector">
+        <article class="panel radar-panel">
+          <div class="radar-hud">
+            <div class="radar-hud-left">
+              <h2 class="radar-title desktop-only">ORBITAL RADAR</h2>
+              <h2 class="radar-title mobile-only">ORBITAL PROXIMITY RADAR</h2>
+              <span class="radar-chip mono" id="radarScaleChip">LOG₁₀ · 0–200 LD</span>
+              <p class="radar-mobile-sub mobile-only">Adaptive log scale · 1 LD to 200 LD</p>
             </div>
-            <div class="radar-legend">
-              <span class="legend-item"><i class="dot dot-neo"></i>NEO</span>
-              <span class="legend-item"><i class="dot dot-pha"></i>PHA</span>
-              <span class="legend-item"><i class="dot dot-sub"></i>&lt;1 LD</span>
+            <div class="radar-legend desktop-only" aria-hidden="true">
+              <span><i class="lg-neo">●</i> NEO</span>
+              <span><i class="lg-pha">⬡</i> PHA</span>
+              <span><i class="lg-crit">▲</i> &lt; 1 LD</span>
+              <span><i class="lg-sen">⌖</i> SENTRY</span>
+            </div>
+            <div class="radar-hud-right">
+              <span class="inside-moon-pill mono mobile-only" id="insideMoonPill" hidden></span>
+              <div class="zoom-group desktop-only" role="group" aria-label="Radar zoom">
+                <button type="button" id="zoomOut" aria-label="Zoom out">−</button>
+                <button type="button" id="zoomResetPct" class="zoom-pct">100%</button>
+                <button type="button" id="zoomIn" aria-label="Zoom in">+</button>
+                <button type="button" id="zoomReset">Reset</button>
+              </div>
             </div>
           </div>
-          <div id="radarContainer" class="radar-container" aria-live="polite"></div>
-        </div>
+          <div class="radar-well" id="radarWell">
+            <div id="radarContainer" class="radar-container"></div>
+            <div id="radarHud" class="radar-hud-tooltip" hidden role="tooltip"></div>
+            <p class="radar-tap-hint mobile-only">⌖ Tap any node to inspect</p>
+            <p class="radar-epoch mono" id="radarEpoch">EPOCH: —</p>
+            <p class="radar-locked mono" id="radarLocked">LOCKED TARGET: —</p>
+          </div>
+          <div class="radar-footer desktop-only">
+            <span class="mono" id="radarFooterLeft">Waiting for telemetry…</span>
+            <span class="mono muted">Click target to inspect · Scroll to zoom</span>
+          </div>
+          <div class="radar-mobile-legend mobile-only" aria-hidden="true">
+            <span><i class="lg-earth">●</i> Earth</span>
+            <span><i class="lg-moon">◌</i> 1 LD Moon</span>
+            <span><i class="lg-crit">▲</i> Critical</span>
+            <span><i class="lg-elev">◆</i> Elevated</span>
+            <span><i class="lg-pha">⬡</i> PHA</span>
+            <span><i class="lg-neo">●</i> Nominal</span>
+          </div>
+        </article>
 
-        <aside class="panel inspector-panel" aria-label="Selected asteroid telemetry">
-          <div class="panel-header">
-            <div>
-              <h2>Object Telemetry Inspector</h2>
-              <p class="panel-subtitle">Exact NASA JPL parameters</p>
-            </div>
-          </div>
+        <aside class="panel inspector-panel desktop-only" id="inspectorPanel" aria-label="Selected asteroid telemetry">
           <div id="inspectorBody" class="inspector-body">
-            <p class="muted">Select an asteroid on the radar or in the table below.</p>
+            <p class="muted">Select an asteroid on the radar or in the catalog.</p>
           </div>
         </aside>
       </section>
 
-      <!-- 30-Day Trend + All-Time Hall of Fame -->
-      <section class="analytics-section">
-        <div class="panel trend-panel">
-          <div class="panel-header">
-            <div>
-              <h2>30-Day Orbital Activity Trend</h2>
-              <p class="panel-subtitle">Daily NEO detections &amp; PHA passes</p>
-            </div>
-            <span id="trendDaysLabel" class="mono-pill">— days</span>
+      <section class="panel trends-panel desktop-only" aria-labelledby="trendsTitle">
+        <div class="trends-header">
+          <div>
+            <h2 id="trendsTitle" class="section-title">14-Day Orbital Flux &amp; Minimum Miss Distance</h2>
+            <p class="section-sub">Daily NeoWs close-approach volume (stacked PHA segment) overlaid with closest daily miss distance (LD) · Click any date to switch epoch</p>
           </div>
-          <div id="trendChart" class="trend-chart"></div>
-        </div>
-
-        <div class="panel records-panel">
-          <div class="panel-header">
-            <div>
-              <h2>All-Time Hall of Fame</h2>
-              <p id="recordsMeta" class="panel-subtitle">Cumulative records across all scans</p>
+          <div class="trends-tools">
+            <div class="chart-legend" aria-hidden="true">
+              <span><i class="swatch neo"></i> NEO Count</span>
+              <span><i class="swatch pha"></i> PHA</span>
+              <span><i class="swatch miss"></i> Min Miss Dist (LD)</span>
+            </div>
+            <div class="range-switch" role="radiogroup" aria-label="Trend range">
+              <button type="button" role="radio" data-range="7" aria-checked="false">7D</button>
+              <button type="button" role="radio" data-range="14" aria-checked="true" class="active">14D</button>
+              <button type="button" role="radio" data-range="30" aria-checked="false">30D</button>
+              <button type="button" role="radio" data-range="all" aria-checked="false">All</button>
             </div>
           </div>
-          <div id="recordsGrid" class="records-grid"></div>
         </div>
+        <div id="trendChart" class="trend-chart" role="img" aria-label="Orbital flux and closest approach trend"></div>
       </section>
 
-      <!-- Filterable / Sortable Technical Table -->
-      <section class="panel table-panel">
-        <div class="panel-header table-header">
-          <div>
-            <h2>Close-Approach Technical Catalog</h2>
-            <p class="panel-subtitle">Full NASA NeoWs measurements preserved alongside human-scale annotations</p>
-          </div>
-          <div class="table-controls">
-            <input id="searchInput" type="search" placeholder="Filter by name or ID…" aria-label="Filter objects by name or NASA ID" />
-            <div class="filter-pills" role="group" aria-label="Hazard filter">
-              <button id="filterAll" class="pill active" type="button">All</button>
-              <button id="filterPha" class="pill" type="button">PHA Only</button>
+      <section class="panel catalog-panel" aria-labelledby="catalogTitle">
+        <div class="catalog-toolbar">
+          <div class="catalog-toolbar-left">
+            <h2 id="catalogTitle" class="section-title desktop-only">Close-Approach Technical Catalog</h2>
+            <div class="mobile-catalog-head mobile-only">
+              <h2 class="mobile-section-title">APPROACH TELEMETRY</h2>
+              <span class="mono muted" id="mobileCatalogMeta">Showing —</span>
             </div>
-            <select id="sortSelect" aria-label="Sort observations">
-              <option value="distance_asc">Sort: Closest (LD)</option>
-              <option value="diameter_desc">Sort: Largest Diameter</option>
-              <option value="velocity_desc">Sort: Fastest Velocity</option>
-              <option value="name_asc">Sort: Name (A–Z)</option>
-            </select>
+            <div class="scope-toggle desktop-only" role="group" aria-label="Catalog scope">
+              <button type="button" id="scopeDay" class="active">Selected Day (<span id="scopeDayCount">0</span>)</button>
+              <button type="button" id="scopeArchive">Full Archive (<span id="scopeArchiveCount">0</span>)</button>
+            </div>
+            <label class="search-field">
+              <span class="sr-only">Search designation or NASA ID</span>
+              <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="7" cy="7" r="4.4" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M10.4 10.4 14 14" stroke="currentColor" stroke-width="1.3"/></svg>
+              <input id="searchInput" type="search" placeholder="Search designation or NASA ID…" autocomplete="off" />
+            </label>
+          </div>
+          <div class="catalog-toolbar-right">
+            <div class="filter-pills" role="group" aria-label="Catalog filters">
+              <button type="button" class="filter-pill active" data-filter="all" id="filterAll">All <span class="count mono" id="countAll">0</span></button>
+              <button type="button" class="filter-pill" data-filter="pha" id="filterPha">PHA Only <span class="count mono" id="countPha">0</span></button>
+              <button type="button" class="filter-pill" data-filter="close" id="filterClose">&lt; 5 LD <span class="count mono" id="countClose">0</span></button>
+              <button type="button" class="filter-pill" data-filter="sentry" id="filterSentry">Sentry <span class="count mono" id="countSentry">0</span></button>
+            </div>
+            <div class="unit-switch" role="radiogroup" aria-label="Distance unit">
+              <button type="button" role="radio" data-unit="ld" aria-checked="true" class="active">LD</button>
+              <button type="button" role="radio" data-unit="km" aria-checked="false">km</button>
+              <button type="button" role="radio" data-unit="au" aria-checked="false">AU</button>
+            </div>
           </div>
         </div>
 
-        <div class="table-wrap">
-          <table>
+        <div id="emptyFilter" class="empty-filter" hidden>
+          <span class="empty-badge mono">0 MATCHES</span>
+          <div class="empty-box">
+            <strong id="emptyTitle">No matching approaches</strong>
+            <p id="emptyDetail" class="muted">Active filters hide the remaining orbital passes.</p>
+            <button type="button" class="btn-clear" id="clearFilters">Clear active filters</button>
+          </div>
+        </div>
+
+        <div class="table-wrap desktop-only">
+          <table class="catalog-table">
             <thead>
               <tr>
-                <th>Object (JPL)</th>
-                <th>Flags</th>
-                <th>Miss Distance</th>
-                <th>Est. Diameter (m)</th>
-                <th>Relative Velocity</th>
-                <th>Mag (H)</th>
-                <th>Approach (UTC)</th>
-                <th>Human-Scale Context</th>
+                <th scope="col"><button type="button" class="sort-btn" data-sort="name">OBJECT</button></th>
+                <th scope="col"><button type="button" class="sort-btn" data-sort="threat">THREAT CLASSIFICATION</button></th>
+                <th scope="col" aria-sort="ascending"><button type="button" class="sort-btn active" data-sort="distance">MISS DISTANCE <span class="sort-ind">↑</span></button></th>
+                <th scope="col" class="num"><button type="button" class="sort-btn" data-sort="velocity">RELATIVE VELOCITY</button></th>
+                <th scope="col" class="num"><button type="button" class="sort-btn" data-sort="diameter">EST. DIAMETER</button></th>
+                <th scope="col" class="num"><button type="button" class="sort-btn" data-sort="approach">APPROACH / MAG</button></th>
               </tr>
             </thead>
             <tbody id="catalogBody"></tbody>
           </table>
         </div>
-      </section>
-    </main>
 
-    <footer class="footer">
-      <span>NEO Sentinel · Automated daily telemetry via GitHub Actions &amp; NASA NeoWs API</span>
-      <span id="generatedAt" class="mono"></span>
-    </footer>
+        <div id="mobileCards" class="mobile-cards mobile-only" aria-live="polite"></div>
+      </section>
+
+      <section class="hof-section" aria-labelledby="hofTitle">
+        <div class="hof-header">
+          <h2 id="hofTitle" class="hof-title">HALL OF FAME — ALL-TIME ORBITAL EXTREMES</h2>
+          <p class="hof-meta mono" id="hofMeta">Archive span: —</p>
+        </div>
+        <div class="hof-grid" id="hofGrid"></div>
+      </section>
+
+      <footer class="site-footer">
+        <div class="footer-left">
+          <h2 class="footer-kicker">METHODOLOGY &amp; THREAT THRESHOLDS</h2>
+          <p>Adaptive logarithmic radial scale r = log₁₀(LD + 1) across the full unclamped range (0–200+ LD). Threat classes: ▲ CRITICAL (&lt; 1.0 LD sub-lunar approach), ◆ ELEVATED (&lt; 10.0 LD or PHA), ● NOMINAL (≥ 10.0 LD non-PHA). Diameter estimates derived from absolute magnitude H assuming geometric albedo 0.05–0.25.</p>
+        </div>
+        <div class="footer-right">
+          <p class="footer-source mono">DATA SOURCE: NASA NeoWs API &amp; JPL CNEOS SBDB</p>
+          <p class="footer-links">
+            <a id="footerCsv" href="./data/asteroids.csv">asteroids.csv ↗</a>
+            <a id="footerSvg" href="./assets/radar-today.svg">orbital-radar.svg ↗</a>
+            <a href="https://github.com/andresbetov/neo-sentinel" target="_blank" rel="noopener noreferrer">GitHub Repository ↗</a>
+          </p>
+          <p class="footer-note">NEO Sentinel Mission Control · Automated Daily UTC Telemetry · 1 LD = 384,400 km</p>
+        </div>
+      </footer>
+    </main>
   </div>
 
-  <script src="./app.js" defer></script>
+  <div id="drawerScrim" class="scrim" hidden></div>
+  <aside id="detailDrawer" class="detail-drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" hidden>
+    <div id="drawerBody"></div>
+  </aside>
+
+  <div id="sheetScrim" class="scrim sheet-scrim" hidden></div>
+  <div id="bottomSheet" class="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div id="sheetBody"></div>
+  </div>
+
+  <div id="chartTooltip" class="chart-tooltip" hidden role="tooltip"></div>
+  <div class="sr-only" id="liveRegion" aria-live="polite"></div>
+
+  <script type="module" src="./app.js"></script>
 </body>
 </html>
