@@ -179,9 +179,14 @@ function renderBanner() {
   const objs = dayObjects();
   const summary = daySummary(objs);
   const threat = summary.threat;
+  if (threat === "nominal") {
+    els.threatBanner.hidden = true;
+    els.threatBanner.innerHTML = "";
+    return;
+  }
   els.threatBanner.hidden = false;
   els.threatBanner.className = `threat-banner ${threat}`;
-  let message = "All passes > 10 LD · 0 PHA";
+  let message = "";
   let right = `${state.selectedDate || "—"} · NASA NeoWs Synced`;
   let action = "";
   if (threat === "critical") {
@@ -189,12 +194,10 @@ function renderBanner() {
     message = `Sub-Lunar Pass Detected: ${target.name} at ${fmt(target.missLd, 4)} LD`;
     right = "Priority Alert";
     action = `<button type="button" class="btn-inspect" data-inspect="${escapeHtml(target.key)}">Inspect ${escapeHtml(target.name)} →</button>`;
-  } else if (threat === "elevated") {
+  } else {
     const closest = summary.closest;
     message = `${summary.pha} PHA${summary.pha === 1 ? "" : "s"} tracked · Closest ${fmt(closest.missLd, 2)} LD`;
     right = `Watchlist Active · ${summary.total} Object${summary.total === 1 ? "" : "s"}`;
-  } else {
-    message = `All passes > 10 LD · ${summary.pha} PHA`;
   }
   els.threatBanner.innerHTML = `
     <div class="threat-banner-left">
@@ -277,6 +280,15 @@ function rulerMarkup(obj, compact) {
     : labelAlign === "align-start"
       ? "left:0;transform:none;"
       : `left:${pct}%;transform:translateX(-50%);`;
+  const earthLabel = compact ? "0 LD · Earth" : "EARTH · 0 LD";
+  const moonLabel = compact ? "1.0 LD · Moon" : "MOON · 1.00 LD";
+  const objLabel = `${fmt(obj.missLd, 2)} LD · ${obj.name}`;
+  const moonFoot = inside
+    ? `<span class="ruler-foot-moon muted align-end">${moonLabel}</span>`
+    : `<span class="ruler-foot-moon muted" style="left:${compact ? Math.max(34, Math.min(52, moonPct + 16)) : Math.max(24, Math.min(42, moonPct + 8))}%">${moonLabel}</span>`;
+  const objFoot = inside
+    ? `<span class="ruler-foot-obj" style="left:${Math.max(28, Math.min(68, pct))}%;transform:translateX(-50%);color:${threatColor(obj)}">${escapeHtml(objLabel)}</span>`
+    : `<span class="ruler-foot-obj align-end" style="color:${threatColor(obj)}">${escapeHtml(objLabel)}</span>`;
   return `
     <div class="ruler-card">
       <div class="card-head">
@@ -290,10 +302,10 @@ function rulerMarkup(obj, compact) {
         <span class="obj-dot" style="left:${pct}%;background:${accentForThreat(obj.threat)}"></span>
         <span class="ruler-obj-label ${labelAlign}" style="${labelPos}color:${threatColor(obj)}">${threatSymbol(obj.threat)} ${fmt(obj.missLd, 2)} LD</span>
       </div>
-      <div class="ruler-foot">
-        <span class="accent-text">${compact ? "0 LD · Earth" : "EARTH · 0 LD"}</span>
-        <span style="color:${threatColor(obj)}">${fmt(obj.missLd, 2)} LD · ${escapeHtml(obj.name)}</span>
-        <span class="muted">${compact ? "1.0 LD · Moon" : "MOON · 1.00 LD"}</span>
+      <div class="ruler-foot${inside ? " is-inside" : ""}">
+        <span class="ruler-foot-earth accent-text">${earthLabel}</span>
+        ${moonFoot}
+        ${objFoot}
       </div>
     </div>
   `;
@@ -374,9 +386,9 @@ function inspectorMarkup(obj, expanded) {
         <p>Active monitoring · exact miss ${fmt(obj.missLd, 4)} LD · H = ${fmt(obj.h, 3)}</p>
         <a class="btn-sentry" href="${escapeHtml(sentryUrl(obj))}" target="_blank" rel="noopener noreferrer">View Official Assessment ↗</a>
       </div>` : ""}
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <div class="insp-actions">
       ${jpl ? `<a class="btn-jpl" href="${escapeHtml(jpl)}" target="_blank" rel="noopener noreferrer">Open Official NASA JPL SBDB Entry ↗</a>` : `<p class="muted">Official JPL URL unavailable for this entry.</p>`}
-      ${expanded ? "" : `<button type="button" class="btn-expand" id="expandInspector">Expand inspector</button>`}
+      ${expanded ? "" : `<button type="button" class="btn-expand" id="expandInspector">Expand Inspector</button>`}
     </div>
   `;
 }
@@ -410,14 +422,22 @@ function renderRadarPanel() {
   });
   const sel = selectedObject();
   els.radarEpoch.textContent = `EPOCH: ${state.selectedDate || "—"} 12:00 UTC · GEOCENTRIC ECLIPTIC`;
-  els.radarLocked.textContent = sel
+  if (els.radarFooterMobile) {
+    els.radarFooterMobile.textContent = state.selectedDate ? `${state.selectedDate} UTC` : "EPOCH —";
+  }
+  const lockedText = sel
     ? `LOCKED TARGET: ${sel.name} · ${formatDistance(sel, state.unit)}`
     : "LOCKED TARGET: —";
+  els.radarLocked.textContent = lockedText;
   els.radarLocked.style.color = sel ? threatColor(sel) : "var(--text-muted)";
+  if (els.radarFooterLocked) {
+    els.radarFooterLocked.textContent = lockedText;
+    els.radarFooterLocked.style.color = sel ? threatColor(sel) : "var(--text-muted)";
+  }
   const minLd = objs.length ? Math.min(...objs.map((o) => o.missLd)) : 0;
   const maxLd = objs.length ? Math.max(...objs.map((o) => o.missLd)) : 0;
   els.radarFooterLeft.textContent = objs.length
-    ? `${objs.length} plotted · ${fmt(minLd, 2)}–${fmt(maxLd, 2)} LD · unclamped log₁₀ scale`
+    ? `${state.selectedDate || "—"} · ${objs.length} plotted · ${fmt(minLd, 2)}–${fmt(maxLd, 2)} LD`
     : "No objects plotted for this epoch";
   els.zoomResetPct.textContent = `${Math.round(state.zoom * 100)}%`;
   bindRadarNodes();
@@ -518,7 +538,12 @@ function renderCatalog() {
   els.countPha.textContent = String(scoped.filter((o) => o.pha).length);
   els.countClose.textContent = String(scoped.filter((o) => o.missLd < 5).length);
   els.countSentry.textContent = String(scoped.filter((o) => o.sentry).length);
-  els.mobileCatalogMeta.textContent = `Showing ${visible.length} of ${scoped.length} · By proximity`;
+  els.mobileCatalogMeta.textContent = `${visible.length} of ${scoped.length}`;
+  if (els.mobileCatalogSort) {
+    els.mobileCatalogSort.textContent = state.sortBy === "distance" && state.sortDir === "asc"
+      ? "By proximity"
+      : `By ${state.sortBy}`;
+  }
 
   document.querySelectorAll(".filter-pill").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.filter === state.filter);
@@ -630,73 +655,118 @@ function renderCatalog() {
   });
 }
 
+function addUtcDays(iso, delta) {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + delta);
+  return d.toISOString().slice(0, 10);
+}
+
+function utcDaySpan(start, end) {
+  return Math.round((new Date(`${end}T00:00:00Z`) - new Date(`${start}T00:00:00Z`)) / 86400000) + 1;
+}
+
+function calendarWindow(series, range, latestDate) {
+  const recorded = new Map(series.map((d) => [d.date, d]));
+  const end = latestDate || series[series.length - 1]?.date;
+  if (!end) return [];
+  let start;
+  if (range === "all") {
+    start = series[0]?.date || end;
+  } else {
+    start = addUtcDays(end, -(Number(range) - 1));
+  }
+  const days = [];
+  const span = Math.max(1, utcDaySpan(start, end));
+  for (let i = 0; i < span; i += 1) {
+    const date = addUtcDays(start, i);
+    const hit = recorded.get(date);
+    days.push(hit ? { ...hit, recorded: true } : { date, total: 0, pha: 0, minLd: null, closest: null, recorded: false });
+  }
+  return days;
+}
+
 function renderTrends() {
   const series = dailySeries(state.objects);
   if (!series.length) {
     els.trendChart.innerHTML = `<p class="muted" style="padding:16px">No historical data yet.</p>`;
+    if (els.trendArchiveNote) els.trendArchiveNote.hidden = true;
     return;
   }
-  let windowed = series;
-  if (state.range !== "all") {
-    const n = Number(state.range);
-    windowed = series.slice(-n);
-  }
+  const latestDate = state.dates[state.dates.length - 1] || series[series.length - 1].date;
+  const windowed = calendarWindow(series, state.range, latestDate);
+  const recordedDays = windowed.filter((d) => d.recorded);
   const rangeLabel = state.range === "all" ? "Full Archive" : `${state.range}-Day`;
   els.trendsTitle.textContent = `${rangeLabel} Orbital Flux & Minimum Miss Distance`;
+  if (els.trendArchiveNote) {
+    const sparse = recordedDays.length < windowed.length;
+    els.trendArchiveNote.hidden = !sparse;
+    els.trendArchiveNote.textContent = sparse
+      ? `Archive growing daily · ${recordedDays.length} day${recordedDays.length === 1 ? "" : "s"} recorded`
+      : "";
+  }
 
   const w = Math.max(640, els.trendChart.clientWidth || 1200);
-  const h = 220;
+  const h = 236;
   const padL = 36;
-  const padR = 42;
-  const padT = 18;
-  const padB = 32;
+  const padR = 46;
+  const padT = 28;
+  const padB = 36;
   const chartW = w - padL - padR;
   const chartH = h - padT - padB;
-  const maxCount = Math.max(4, ...windowed.map((d) => d.total));
-  const maxLd = Math.max(10, ...windowed.map((d) => d.minLd));
-  const slot = Math.min(72, chartW / Math.max(windowed.length, 1));
-  const usedW = slot * windowed.length;
-  const originX = padL + Math.max(0, (chartW - usedW) / 2);
-  const barW = Math.max(10, Math.min(28, slot * 0.5));
+  const maxCount = Math.max(4, ...recordedDays.map((d) => d.total), 1);
+  const maxLd = Math.max(10, ...recordedDays.map((d) => d.minLd), 1);
+  const slot = chartW / Math.max(windowed.length, 1);
+  const originX = padL;
+  const barW = Math.max(6, Math.min(28, slot * 0.46));
+  const showAllDates = slot >= 34;
+  const dateStep = showAllDates ? 1 : Math.ceil(36 / Math.max(slot, 1));
 
-  const yCount = (v) => padT + chartH - (v / maxCount) * chartH;
   const yLd = (v) => padT + chartH - (v / maxLd) * chartH;
 
-  const bars = windowed.map((d, i) => {
-    const x = originX + i * slot + (slot - barW) / 2;
+  const slots = windowed.map((d, i) => {
+    const cx = originX + i * slot + slot / 2;
+    const x = cx - barW / 2;
+    const current = d.date === state.selectedDate;
+    const label = formatDateShort(d.date);
+    const showDate = d.recorded || current || i % dateStep === 0 || i === windowed.length - 1;
+    if (!d.recorded) {
+      return `
+        <g class="trend-slot empty" aria-hidden="true">
+          <line x1="${cx.toFixed(1)}" y1="${(padT + chartH - 10).toFixed(1)}" x2="${cx.toFixed(1)}" y2="${(padT + chartH).toFixed(1)}" stroke="rgba(238,242,247,0.16)" stroke-dasharray="2 3" />
+          ${showDate ? `<text x="${cx.toFixed(1)}" y="${h - 12}" text-anchor="middle" fill="#738296" fill-opacity="0.72" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9">${escapeHtml(label)}</text>` : ""}
+        </g>
+      `;
+    }
     const neoH = ((d.total - d.pha) / maxCount) * chartH;
     const phaH = (d.pha / maxCount) * chartH;
     const yNeo = padT + chartH - neoH - phaH;
     const yPha = padT + chartH - phaH;
-    const current = d.date === state.selectedDate;
-    const label = formatDateShort(d.date);
+    const miss = `${fmt(d.minLd, 2)} LD`;
+    const pillW = Math.max(52, miss.length * 6.1 + 10);
     return `
-      <g class="trend-day" data-date="${escapeHtml(d.date)}" tabindex="0" role="button" aria-label="${escapeHtml(d.date)} ${d.total} objects">
+      <g class="trend-day" data-date="${escapeHtml(d.date)}" tabindex="0" role="button" aria-label="${escapeHtml(d.date)} ${d.total} objects, closest ${fmt(d.minLd, 2)} LD">
         <rect x="${x.toFixed(1)}" y="${yNeo.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(neoH, 0).toFixed(1)}" rx="2" fill="#38BDF8" fill-opacity="0.85" />
         ${d.pha ? `<rect x="${x.toFixed(1)}" y="${yPha.toFixed(1)}" width="${barW.toFixed(1)}" height="${phaH.toFixed(1)}" rx="2" fill="#FB923C" fill-opacity="0.85" />` : ""}
+        <rect x="${(cx - pillW / 2).toFixed(1)}" y="${Math.max(6, yLd(d.minLd) - 22).toFixed(1)}" width="${pillW.toFixed(1)}" height="15" rx="7.5" fill="#2E1E24" stroke="#F8717180" />
+        <text x="${cx.toFixed(1)}" y="${Math.max(17, yLd(d.minLd) - 11).toFixed(1)}" text-anchor="middle" fill="#FCA5A5" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9">${escapeHtml(miss)}</text>
         ${current
-          ? `<rect x="${(x + barW / 2 - 28).toFixed(1)}" y="${h - 22}" width="56" height="16" rx="8" fill="#38BDF8" /><text x="${(x + barW / 2).toFixed(1)}" y="${h - 10}" text-anchor="middle" fill="#05070B" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.5" font-weight="700">${escapeHtml(label)} ●</text>`
-          : `<text x="${(x + barW / 2).toFixed(1)}" y="${h - 10}" text-anchor="middle" fill="#738296" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.5">${escapeHtml(label)}</text>`}
+          ? `<rect x="${(cx - 28).toFixed(1)}" y="${h - 24}" width="56" height="16" rx="8" fill="#38BDF8" /><text x="${cx.toFixed(1)}" y="${h - 12}" text-anchor="middle" fill="#05070B" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.5" font-weight="700">${escapeHtml(label)} ●</text>`
+          : `<text x="${cx.toFixed(1)}" y="${h - 12}" text-anchor="middle" fill="#738296" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.5">${escapeHtml(label)}</text>`}
       </g>
     `;
   }).join("");
 
-  const pts = windowed.map((d, i) => {
+  const activePts = windowed
+    .map((d, i) => (d.recorded ? { d, i } : null))
+    .filter(Boolean);
+  const pts = activePts.map(({ d, i }) => {
     const x = originX + i * slot + slot / 2;
-    const y = yLd(d.minLd);
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
+    return `${x.toFixed(1)},${yLd(d.minLd).toFixed(1)}`;
   });
-  const dots = windowed.map((d, i) => {
+  const dots = activePts.map(({ d, i }) => {
     const x = originX + i * slot + slot / 2;
-    const y = yLd(d.minLd);
-    return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3" fill="#F87171" />`;
+    return `<circle cx="${x.toFixed(1)}" cy="${yLd(d.minLd).toFixed(1)}" r="3" fill="#F87171" />`;
   }).join("");
-
-  const minDay = windowed.reduce((a, b) => (a.minLd <= b.minLd ? a : b));
-  const minIdx = windowed.indexOf(minDay);
-  const ax = originX + minIdx * slot + slot / 2;
-  const ay = yLd(minDay.minLd);
-  const note = minDay.minLd < 1 ? `${fmt(minDay.minLd, 2)} LD · Sub-lunar` : `${fmt(minDay.minLd, 2)} LD`;
 
   els.trendChart.innerHTML = `
     <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet">
@@ -706,13 +776,9 @@ function renderTrends() {
           <text x="${w - padR + 6}" y="${y + 3}" fill="#FCA5A5" fill-opacity="0.75" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.5">${fmt(maxLd * f, 0)} LD</text>`;
       }).join("")}
       <line x1="${padL}" y1="${padT + chartH}" x2="${w - padR}" y2="${padT + chartH}" stroke="rgba(238,242,247,0.11)" />
-      ${bars}
-      <polyline points="${pts.join(" ")}" fill="none" stroke="#F87171" stroke-width="1.6" />
+      ${slots}
+      ${pts.length > 1 ? `<polyline points="${pts.join(" ")}" fill="none" stroke="#F87171" stroke-width="1.6" />` : ""}
       ${dots}
-      <g>
-        <rect x="${Math.max(padL, Math.min(w - padR - 124, ax - 59))}" y="${Math.max(6, ay - 24)}" width="118" height="16" rx="8" fill="#2E1E24" stroke="#F8717180" />
-        <text x="${Math.max(padL + 8, Math.min(w - padR - 116, ax - 51))}" y="${Math.max(18, ay - 12)}" fill="#FCA5A5" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.5">${escapeHtml(note)}</text>
-      </g>
     </svg>
   `;
 
@@ -1060,6 +1126,7 @@ function bindUi() {
   window.addEventListener("resize", () => {
     renderRadarPanel();
     renderKpis();
+    renderTrends();
     renderHof();
   });
 }
@@ -1071,10 +1138,10 @@ function cacheEls() {
     "retrySync", "kpiObjects", "kpiObjectsValue", "kpiObjectsSub", "kpiPha", "kpiPhaValue", "kpiPhaSub",
     "kpiClosest", "kpiClosestValue", "kpiClosestSub", "kpiLargest", "kpiLargestValue", "kpiLargestSub",
     "kpiPeak", "kpiPeakValue", "kpiPeakSub", "radarScaleChip", "insideMoonPill", "radarWell",
-    "radarContainer", "radarHud", "radarEpoch", "radarLocked", "radarFooterLeft", "zoomOut", "zoomIn",
-    "zoomReset", "zoomResetPct", "inspectorBody", "trendsTitle", "trendChart", "scopeDay", "scopeArchive",
+    "radarContainer", "radarHud", "radarEpoch", "radarLocked", "radarFooterLeft", "radarFooterLocked", "radarFooterMobile", "zoomOut", "zoomIn",
+    "zoomReset", "zoomResetPct", "inspectorBody", "trendsTitle", "trendChart", "trendArchiveNote", "scopeDay", "scopeArchive",
     "scopeDayCount", "scopeArchiveCount", "searchInput", "countAll", "countPha", "countClose", "countSentry",
-    "emptyFilter", "emptyTitle", "emptyDetail", "clearFilters", "catalogBody", "mobileCards", "mobileCatalogMeta",
+    "emptyFilter", "emptyTitle", "emptyDetail", "clearFilters", "catalogBody", "mobileCards", "mobileCatalogMeta", "mobileCatalogSort",
     "hofMeta", "hofGrid", "detailDrawer", "drawerScrim", "drawerBody", "bottomSheet", "sheetScrim", "sheetBody",
     "chartTooltip", "liveRegion", "linkCsv", "linkSvg", "footerCsv", "footerSvg", "offlineSvgLink",
   ].forEach((id) => {
