@@ -51,6 +51,8 @@ jobs:
       - name: Commit and push telemetry updates
         env:
           TARGET_DATE: ${{ inputs.target_date }}
+          GIT_COMMIT_AUTHOR_NAME: ${{ github.repository_owner }}
+          GIT_COMMIT_AUTHOR_EMAIL: ${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com
         run: |
           set -euo pipefail
           if [ -z "$(git status --porcelain -- data/ assets/ README.md)" ]; then
@@ -61,8 +63,8 @@ jobs:
           if [ -n "${TARGET_DATE}" ] && [[ "${TARGET_DATE}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
             SCAN_DATE="${TARGET_DATE}"
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "${GIT_COMMIT_AUTHOR_NAME}"
+          git config user.email "${GIT_COMMIT_AUTHOR_EMAIL}"
           git add data/ assets/ README.md
           git commit -m "chore(telemetry): orbital scan for ${SCAN_DATE} UTC"
           git push
