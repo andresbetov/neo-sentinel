@@ -23,11 +23,11 @@
 
 ### All-Time Hall of Fame
 
-*Cumulative stats across **1** day(s), **7** observations, and **7** unique NEOs (**0** PHA passes).*
+*Cumulative stats across **2** day(s), **13** observations, and **13** unique NEOs (**0** PHA passes).*
 
 | Record | Object (JPL) | Exact NASA Value | Human-Scale Context | Date (UTC) |
 | :--- | :--- | :--- | :--- | :---: |
-| **Closest Approach** | [(2015 XN)](https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=3735628) | `51.0413 LD` (`19,628,957 km`) | 51.04x Earth-Moon distance | `2026-12-28` |
+| **Closest Approach** | [(2020 AF2)](https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=3976579) | `44.7886 LD` (`17,224,365 km`) | 44.79x Earth-Moon distance | `2026-12-27` |
 | **Closest PHA** | — | — | — | — |
 | **Largest Diameter** | [(2015 PP291)](https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=3726386) | `1,306.29 m` max est. | ~1.1x Burj Khalifa | `2026-12-28` |
 | **Fastest Velocity** | [(2018 YC2)](https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=3837511) | `41.5105 km/s` | Mach 121.0 (~60x Concorde) | `2026-12-28` |
