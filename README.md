@@ -1,5 +1,11 @@
 # NEO Sentinel — Automated NASA Asteroid Proximity Monitor
 
+[![Daily Orbit Scan](https://github.com/andresbetov/neo-sentinel/actions/workflows/daily-orbit-scan.yml/badge.svg)](https://github.com/andresbetov/neo-sentinel/actions/workflows/daily-orbit-scan.yml)
+[![Deploy Mission Control Dashboard](https://github.com/andresbetov/neo-sentinel/actions/workflows/deploy-mission-control.yml/badge.svg)](https://github.com/andresbetov/neo-sentinel/actions/workflows/deploy-mission-control.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-34D399.svg)](./LICENSE)
+[![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-Live-38BDF8.svg)](https://andresbetov.github.io/neo-sentinel/)
+[![Data: NASA NeoWs](https://img.shields.io/badge/Data-NASA%20NeoWs-0B3D91.svg)](https://api.nasa.gov/)
+
 **NEO Sentinel** is an automated orbital telemetry pipeline powered by **GitHub Actions** and the **NASA NeoWs (Near-Earth Object Web Service)** API. Every day at **12:00 UTC (07:00 America/Bogota)**, it fetches every asteroid making a close approach to Earth, archives exact NASA technical telemetry alongside human-scale comparisons, regenerates a logarithmic dark-mode SVG radar, updates the All-Time Hall of Fame, deploys the interactive **Mission Control** dashboard to GitHub Pages, and opens deduplicated GitHub Issue alerts for critical close approaches.
 
 <!-- NEO_SENTINEL:START -->
@@ -44,7 +50,7 @@ src/neo_sentinel/
 ├── nasa_client.py      # Resilient HTTP client with timeouts & exponential backoff
 ├── metrics.py          # Exact physical conversions, threat levels & human-scale notes
 ├── storage.py          # Idempotent daily JSON, records.json, index.json & asteroids.csv
-├── radar_svg.py        # Pure-Python logarithmic dark-mode SVG orbital radar
+├── radar_svg.py        # Pure-Python Mission Control SVG orbital radar
 ├── readme_renderer.py  # Marker-bounded deterministic README updater
 ├── alerts.py           # Critical approach rules & deduplicated GitHub Issue payloads
 └── cli.py              # CLI entry point for daily cron runs & historical backfills
@@ -82,4 +88,6 @@ PYTHONPATH=src python3 -m neo_sentinel.cli --date 2026-12-28
 
 ## License
 
-MIT License. Telemetry data courtesy of [NASA Jet Propulsion Laboratory (JPL) Center for Near-Earth Object Studies (CNEOS)](https://cneos.jpl.nasa.gov/).
+The NEO Sentinel source code is released under the [MIT License](./LICENSE).
+
+Close-approach telemetry is public-domain U.S. government data provided by NASA through the [Near-Earth Object Web Service (NeoWs)](https://api.nasa.gov/) and the [JPL Center for Near-Earth Object Studies (CNEOS)](https://cneos.jpl.nasa.gov/). Please retain NASA/JPL attribution when redistributing the dataset.

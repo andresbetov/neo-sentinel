@@ -280,22 +280,33 @@ class TestEdgeCasesAndSecurity(unittest.TestCase):
         root = ET.fromstring(svg)
         ns = {"svg": "http://www.w3.org/2000/svg"}
 
-        neo_group = root.find(".//svg:g[@id='neo-objects']", ns)
-        self.assertIsNotNone(neo_group)
-        assert neo_group is not None
-        for text_el in neo_group.findall(".//svg:text", ns):
-            lx = float(text_el.attrib["x"])
-            ly = float(text_el.attrib["y"])
-            anchor = text_el.attrib.get("text-anchor", "start")
-            est_w = len(text_el.text or "") * 5.8
-            if anchor == "start":
-                self.assertGreaterEqual(lx, 17.0)
-                self.assertLessEqual(lx + est_w, 566.0)
-            else:
-                self.assertGreaterEqual(lx - est_w, 12.0)
-                self.assertLessEqual(lx, 566.0)
-            self.assertGreaterEqual(ly, 80.0)
-            self.assertLessEqual(ly, 540.0)
+        callout_group = root.find(".//svg:g[@id='radar-callouts']", ns)
+        self.assertIsNotNone(callout_group)
+        assert callout_group is not None
+        boxes: list[tuple[float, float, float, float]] = []
+        for node in callout_group.findall("svg:g", ns):
+            rect = node.find("svg:rect", ns)
+            self.assertIsNotNone(rect)
+            assert rect is not None
+            x = float(rect.attrib["x"])
+            y = float(rect.attrib["y"])
+            w = float(rect.attrib["width"])
+            h = float(rect.attrib["height"])
+            self.assertGreaterEqual(x, 8.0)
+            self.assertGreaterEqual(y, 68.0)
+            self.assertLessEqual(x + w, 952.0)
+            self.assertLessEqual(y + h, 692.0)
+            boxes.append((x, y, w, h))
+        self.assertEqual(len(boxes), 6)
+        for i, (ax, ay, aw, ah) in enumerate(boxes):
+            for bx, by, bw, bh in boxes[i + 1 :]:
+                separated = (
+                    ax + aw + 2.0 < bx
+                    or bx + bw + 2.0 < ax
+                    or ay + ah + 2.0 < by
+                    or by + bh + 2.0 < ay
+                )
+                self.assertTrue(separated)
 
 
 if __name__ == "__main__":
