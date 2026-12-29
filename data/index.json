@@ -1,9 +1,20 @@
 {
   "schema_version": "1.0",
-  "updated_at_utc": "2026-12-28T16:32:26Z",
-  "latest_date": "2026-12-28",
-  "total_days": 2,
+  "updated_at_utc": "2026-12-29T19:17:22Z",
+  "latest_date": "2026-12-29",
+  "total_days": 3,
   "days": [
+    {
+      "date": "2026-12-29",
+      "path": "data/daily/2026/2026-12-29.json",
+      "total_count": 3,
+      "pha_count": 0,
+      "sentry_count": 0,
+      "threat_level": "NOMINAL",
+      "closest_ld": 114.3281,
+      "largest_m": 97.73,
+      "fastest_km_s": 23.8294
+    },
     {
       "date": "2026-12-28",
       "path": "data/daily/2026/2026-12-28.json",

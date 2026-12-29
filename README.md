@@ -9,27 +9,23 @@
 **NEO Sentinel** is an automated orbital telemetry pipeline powered by **GitHub Actions** and the **NASA NeoWs (Near-Earth Object Web Service)** API. Every day at **12:00 UTC (07:00 America/Bogota)**, it fetches every asteroid making a close approach to Earth, archives exact NASA technical telemetry alongside human-scale comparisons, regenerates a logarithmic dark-mode SVG radar, updates the All-Time Hall of Fame, deploys the interactive **Mission Control** dashboard to GitHub Pages, and opens deduplicated GitHub Issue alerts for critical close approaches.
 
 <!-- NEO_SENTINEL:START -->
-## Daily Orbital Status — `2026-12-28` (UTC)
+## Daily Orbital Status — `2026-12-29` (UTC)
 
-> **🟢 Threat Level: `NOMINAL`** · **7** Near-Earth Objects tracked · **0** Potentially Hazardous (PHA) · **0** Sentry-monitored · Updated `2026-12-28T15:30:27Z`
+> **🟢 Threat Level: `NOMINAL`** · **3** Near-Earth Objects tracked · **0** Potentially Hazardous (PHA) · **0** Sentry-monitored · Updated `2026-12-29T19:17:22Z`
 
-![NEO Sentinel Orbital Proximity Radar (2026-12-28)](./assets/radar-today.svg)
+![NEO Sentinel Orbital Proximity Radar (2026-12-29)](./assets/radar-today.svg)
 
 ### Today's Close Approaches (Exact NASA Telemetry + Human-Scale Context)
 
 | Object (JPL) | Flags | Miss Distance (LD / km / AU) | Est. Diameter (m) | Relative Velocity | Mag (H) | Approach (UTC) | Human-Scale Context |
 | :--- | :---: | :--- | :--- | :--- | :---: | :---: | :--- |
-| [(2015 XN)](https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=3735628) | 🟢 NEO | **51.04 LD**<br>`19,628,957 km` · `0.13121 AU` | `40.2–90.0 m`<br>(avg `65.1 m`) | `4.64 km/s`<br>`16,690 km/h` · `Mach 13.5` | `24.10` | `2026-12-28T00:45:00Z` | ~0.9x Boeing 747 length; 51.04x Earth-Moon distance |
-| [(2020 AM)](https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=3972413) | 🟢 NEO | **66.12 LD**<br>`25,429,328 km` · `0.16998 AU` | `30.5–68.2 m`<br>(avg `49.4 m`) | `2.83 km/s`<br>`10,181 km/h` · `Mach 8.2` | `24.70` | `2026-12-28T11:37:00Z` | ~0.7x Boeing 747 length; 66.12x Earth-Moon distance |
-| [(2018 YC2)](https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=3837511) | 🟢 NEO | **66.27 LD**<br>`25,486,312 km` · `0.17036 AU` | `76.7–171.4 m`<br>(avg `124.0 m`) | `41.51 km/s`<br>`149,438 km/h` · `Mach 121.0` | `22.70` | `2026-12-28T05:06:00Z` | ~1.2x football pitch; 66.27x Earth-Moon distance |
-| [(2019 UT9)](https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=3884027) | 🟢 NEO | **102.39 LD**<br>`39,377,797 km` · `0.26322 AU` | `518.3–1158.9 m`<br>(avg `838.6 m`) | `18.97 km/s`<br>`68,287 km/h` · `Mach 55.3` | `18.55` | `2026-12-28T19:49:00Z` | ~1.0x Burj Khalifa; 102.39x Earth-Moon distance |
-| [(2015 PP291)](https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=3726386) | 🟢 NEO | **145.15 LD**<br>`55,820,658 km` · `0.37314 AU` | `584.2–1306.3 m`<br>(avg `945.2 m`) | `21.38 km/s`<br>`76,966 km/h` · `Mach 62.3` | `18.29` | `2026-12-28T14:54:00Z` | ~1.1x Burj Khalifa; 145.15x Earth-Moon distance |
-| [(2008 FS6)](https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=3407677) | 🟢 NEO | **176.16 LD**<br>`67,747,418 km` · `0.45286 AU` | `88.4–197.7 m`<br>(avg `143.1 m`) | `6.71 km/s`<br>`24,153 km/h` · `Mach 19.6` | `22.39` | `2026-12-28T22:14:00Z` | ~1.4x football pitch; 176.16x Earth-Moon distance |
-| [(2009 SW171)](https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=3469644) | 🟢 NEO | **190.67 LD**<br>`73,327,704 km` · `0.49017 AU` | `16.0–35.8 m`<br>(avg `25.9 m`) | `7.22 km/s`<br>`25,999 km/h` · `Mach 21.1` | `26.10` | `2026-12-28T01:24:00Z` | ~2.2x city bus; 190.67x Earth-Moon distance |
+| [(2004 EU22)](https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=3177201) | 🟢 NEO | **114.33 LD**<br>`43,967,185 km` · `0.29390 AU` | `43.7–97.7 m`<br>(avg `70.7 m`) | `11.09 km/s`<br>`39,923 km/h` · `Mach 32.3` | `23.92` | `2026-12-29T23:51:00Z` | ~1.0x Boeing 747 length; 114.33x Earth-Moon distance |
+| [(2017 TH2)](https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=3785685) | 🟢 NEO | **161.11 LD**<br>`61,958,611 km` · `0.41417 AU` | `4.6–10.3 m`<br>(avg `7.5 m`) | `6.09 km/s`<br>`21,935 km/h` · `Mach 17.8` | `28.80` | `2026-12-29T06:11:00Z` | ~0.6x city bus; 161.11x Earth-Moon distance |
+| [(2019 KG2)](https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=3842591) | 🟢 NEO | **185.67 LD**<br>`71,401,543 km` · `0.47729 AU` | `17.6–39.3 m`<br>(avg `28.4 m`) | `23.83 km/s`<br>`85,786 km/h` · `Mach 69.5` | `25.90` | `2026-12-29T11:38:00Z` | ~2.4x city bus; 185.67x Earth-Moon distance |
 
 ### All-Time Hall of Fame
 
-*Cumulative stats across **2** day(s), **13** observations, and **13** unique NEOs (**0** PHA passes).*
+*Cumulative stats across **3** day(s), **16** observations, and **16** unique NEOs (**0** PHA passes).*
 
 | Record | Object (JPL) | Exact NASA Value | Human-Scale Context | Date (UTC) |
 | :--- | :--- | :--- | :--- | :---: |

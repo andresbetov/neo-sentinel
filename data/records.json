@@ -1,9 +1,9 @@
 {
   "schema_version": "1.0",
-  "updated_at_utc": "2026-12-28T16:32:26Z",
-  "total_days_tracked": 2,
-  "total_observations": 13,
-  "total_unique_objects": 13,
+  "updated_at_utc": "2026-12-29T19:17:22Z",
+  "total_days_tracked": 3,
+  "total_observations": 16,
+  "total_unique_objects": 16,
   "total_pha_observations": 0,
   "closest_approach": {
     "neo_reference_id": "3976579",

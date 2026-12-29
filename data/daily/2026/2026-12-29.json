@@ -1,0 +1,103 @@
+{
+  "schema_version": "1.0",
+  "date_utc": "2026-12-29",
+  "generated_at_utc": "2026-12-29T19:17:22Z",
+  "source": "NASA NeoWs REST API v1",
+  "summary": {
+    "total_count": 3,
+    "pha_count": 0,
+    "sentry_count": 0,
+    "threat_level": "NOMINAL",
+    "closest_approach_ld": 114.3281,
+    "closest_approach_km": 43967184.88,
+    "closest_object_name": "(2004 EU22)",
+    "largest_diameter_max_m": 97.73,
+    "largest_object_name": "(2004 EU22)",
+    "fastest_velocity_km_s": 23.8294,
+    "fastest_object_name": "(2019 KG2)",
+    "average_miss_distance_ld": 153.7017
+  },
+  "objects": [
+    {
+      "neo_reference_id": "3177201",
+      "name": "(2004 EU22)",
+      "nasa_jpl_url": "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=3177201",
+      "absolute_magnitude_h": 23.92,
+      "estimated_diameter_min_m": 43.71,
+      "estimated_diameter_max_m": 97.73,
+      "estimated_diameter_avg_m": 70.72,
+      "is_potentially_hazardous": false,
+      "is_sentry_object": false,
+      "close_approach_date": "2026-12-29",
+      "close_approach_datetime_utc": "2026-12-29T23:51:00Z",
+      "epoch_date_close_approach_ms": 1798588260000,
+      "relative_velocity_km_s": 11.0898,
+      "relative_velocity_km_h": 39923.46,
+      "relative_velocity_mach": 32.33,
+      "miss_distance_km": 43967184.88,
+      "miss_distance_au": 0.293902,
+      "miss_distance_ld": 114.3281,
+      "orbiting_body": "Earth",
+      "human_scale": {
+        "diameter_comparison": "~1.0x Boeing 747 length",
+        "velocity_mach": 32.33,
+        "velocity_comparison": "Mach 32.3 (~16x Concorde)",
+        "distance_comparison": "114.33x Earth-Moon distance"
+      }
+    },
+    {
+      "neo_reference_id": "3785685",
+      "name": "(2017 TH2)",
+      "nasa_jpl_url": "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=3785685",
+      "absolute_magnitude_h": 28.8,
+      "estimated_diameter_min_m": 4.62,
+      "estimated_diameter_max_m": 10.33,
+      "estimated_diameter_avg_m": 7.47,
+      "is_potentially_hazardous": false,
+      "is_sentry_object": false,
+      "close_approach_date": "2026-12-29",
+      "close_approach_datetime_utc": "2026-12-29T06:11:00Z",
+      "epoch_date_close_approach_ms": 1798524660000,
+      "relative_velocity_km_s": 6.0929,
+      "relative_velocity_km_h": 21934.55,
+      "relative_velocity_mach": 17.76,
+      "miss_distance_km": 61958610.81,
+      "miss_distance_au": 0.414168,
+      "miss_distance_ld": 161.1112,
+      "orbiting_body": "Earth",
+      "human_scale": {
+        "diameter_comparison": "~0.6x city bus",
+        "velocity_mach": 17.76,
+        "velocity_comparison": "Mach 17.8 (~9x Concorde)",
+        "distance_comparison": "161.11x Earth-Moon distance"
+      }
+    },
+    {
+      "neo_reference_id": "3842591",
+      "name": "(2019 KG2)",
+      "nasa_jpl_url": "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=3842591",
+      "absolute_magnitude_h": 25.9,
+      "estimated_diameter_min_m": 17.56,
+      "estimated_diameter_max_m": 39.27,
+      "estimated_diameter_avg_m": 28.41,
+      "is_potentially_hazardous": false,
+      "is_sentry_object": false,
+      "close_approach_date": "2026-12-29",
+      "close_approach_datetime_utc": "2026-12-29T11:38:00Z",
+      "epoch_date_close_approach_ms": 1798544280000,
+      "relative_velocity_km_s": 23.8294,
+      "relative_velocity_km_h": 85785.96,
+      "relative_velocity_mach": 69.47,
+      "miss_distance_km": 71401542.7,
+      "miss_distance_au": 0.47729,
+      "miss_distance_ld": 185.6657,
+      "orbiting_body": "Earth",
+      "human_scale": {
+        "diameter_comparison": "~2.4x city bus",
+        "velocity_mach": 69.47,
+        "velocity_comparison": "Mach 69.5 (~34x Concorde)",
+        "distance_comparison": "185.67x Earth-Moon distance"
+      }
+    }
+  ]
+}
