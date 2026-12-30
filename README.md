@@ -9,29 +9,28 @@
 **NEO Sentinel** is an automated orbital telemetry pipeline powered by **GitHub Actions** and the **NASA NeoWs (Near-Earth Object Web Service)** API. Every day at **12:00 UTC (07:00 America/Bogota)**, it fetches every asteroid making a close approach to Earth, archives exact NASA technical telemetry alongside human-scale comparisons, regenerates a logarithmic dark-mode SVG radar, updates the All-Time Hall of Fame, deploys the interactive **Mission Control** dashboard to GitHub Pages, and opens deduplicated GitHub Issue alerts for critical close approaches.
 
 <!-- NEO_SENTINEL:START -->
-## Daily Orbital Status — `2026-12-29` (UTC)
+## Daily Orbital Status — `2026-12-30` (UTC)
 
-> **🟢 Threat Level: `NOMINAL`** · **3** Near-Earth Objects tracked · **0** Potentially Hazardous (PHA) · **0** Sentry-monitored · Updated `2026-12-29T19:17:22Z`
+> **🟡 Threat Level: `ELEVATED`** · **2** Near-Earth Objects tracked · **1** Potentially Hazardous (PHA) · **0** Sentry-monitored · Updated `2026-12-30T18:47:11Z`
 
-![NEO Sentinel Orbital Proximity Radar (2026-12-29)](./assets/radar-today.svg)
+![NEO Sentinel Orbital Proximity Radar (2026-12-30)](./assets/radar-today.svg)
 
 ### Today's Close Approaches (Exact NASA Telemetry + Human-Scale Context)
 
 | Object (JPL) | Flags | Miss Distance (LD / km / AU) | Est. Diameter (m) | Relative Velocity | Mag (H) | Approach (UTC) | Human-Scale Context |
 | :--- | :---: | :--- | :--- | :--- | :---: | :---: | :--- |
-| [(2004 EU22)](https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=3177201) | 🟢 NEO | **114.33 LD**<br>`43,967,185 km` · `0.29390 AU` | `43.7–97.7 m`<br>(avg `70.7 m`) | `11.09 km/s`<br>`39,923 km/h` · `Mach 32.3` | `23.92` | `2026-12-29T23:51:00Z` | ~1.0x Boeing 747 length; 114.33x Earth-Moon distance |
-| [(2017 TH2)](https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=3785685) | 🟢 NEO | **161.11 LD**<br>`61,958,611 km` · `0.41417 AU` | `4.6–10.3 m`<br>(avg `7.5 m`) | `6.09 km/s`<br>`21,935 km/h` · `Mach 17.8` | `28.80` | `2026-12-29T06:11:00Z` | ~0.6x city bus; 161.11x Earth-Moon distance |
-| [(2019 KG2)](https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=3842591) | 🟢 NEO | **185.67 LD**<br>`71,401,543 km` · `0.47729 AU` | `17.6–39.3 m`<br>(avg `28.4 m`) | `23.83 km/s`<br>`85,786 km/h` · `Mach 69.5` | `25.90` | `2026-12-29T11:38:00Z` | ~2.4x city bus; 185.67x Earth-Moon distance |
+| [5693 (1993 EA)](https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=2005693) | 🔴 PHA | **20.64 LD**<br>`7,939,188 km` · `0.05307 AU` | `1171.0–2618.4 m`<br>(avg `1894.7 m`) | `17.22 km/s`<br>`61,990 km/h` · `Mach 50.2` | `16.78` | `2026-12-30T10:21:00Z` | ~2.3x Burj Khalifa; 20.64x Earth-Moon distance |
+| [(2016 AG65)](https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=3739390) | 🟢 NEO | **114.37 LD**<br>`43,982,562 km` · `0.29401 AU` | `55.5–124.2 m`<br>(avg `89.9 m`) | `3.28 km/s`<br>`11,792 km/h` · `Mach 9.6` | `23.40` | `2026-12-30T14:25:00Z` | ~1.3x Boeing 747 length; 114.37x Earth-Moon distance |
 
 ### All-Time Hall of Fame
 
-*Cumulative stats across **3** day(s), **16** observations, and **16** unique NEOs (**0** PHA passes).*
+*Cumulative stats across **4** day(s), **18** observations, and **18** unique NEOs (**1** PHA passes).*
 
 | Record | Object (JPL) | Exact NASA Value | Human-Scale Context | Date (UTC) |
 | :--- | :--- | :--- | :--- | :---: |
-| **Closest Approach** | [(2020 AF2)](https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=3976579) | `44.7886 LD` (`17,224,365 km`) | 44.79x Earth-Moon distance | `2026-12-27` |
-| **Closest PHA** | — | — | — | — |
-| **Largest Diameter** | [(2015 PP291)](https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=3726386) | `1,306.29 m` max est. | ~1.1x Burj Khalifa | `2026-12-28` |
+| **Closest Approach** | [5693 (1993 EA)](https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=2005693) ⚠️ PHA | `20.6443 LD` (`7,939,188 km`) | 20.64x Earth-Moon distance | `2026-12-30` |
+| **Closest PHA** | [5693 (1993 EA)](https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=2005693) ⚠️ PHA | `20.6443 LD` (`7,939,188 km`) | 20.64x Earth-Moon distance | `2026-12-30` |
+| **Largest Diameter** | [5693 (1993 EA)](https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=2005693) ⚠️ PHA | `2,618.42 m` max est. | ~2.3x Burj Khalifa | `2026-12-30` |
 | **Fastest Velocity** | [(2018 YC2)](https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=3837511) | `41.5105 km/s` | Mach 121.0 (~60x Concorde) | `2026-12-28` |
 <!-- NEO_SENTINEL:END -->
 
